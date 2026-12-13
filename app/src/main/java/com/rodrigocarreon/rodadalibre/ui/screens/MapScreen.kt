@@ -14,6 +14,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.BitmapDescriptor
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
@@ -288,7 +294,13 @@ fun MapScreen(
                     }
                 }
 
-                selectedPlace?.let { place ->
+                AnimatedVisibility(
+                    visible = selectedPlace != null,
+                    enter = slideInVertically(tween(CARD_IN_MILLIS)) { it } + expandVertically(tween(CARD_IN_MILLIS), expandFrom = Alignment.Top) + fadeIn(tween(CARD_IN_MILLIS)),
+                    // Closing is instant on purpose
+                    exit = ExitTransition.None
+                ) {
+                    val place = selectedPlace ?: return@AnimatedVisibility
                     val distanceKm = userLatLng?.let { user ->
                         val result = FloatArray(1)
                         Location.distanceBetween(user.latitude, user.longitude, place.latitude, place.longitude, result)
@@ -342,3 +354,4 @@ private fun MapRoundButton(iconRes: Int, description: String, onClick: () -> Uni
 }
 
 private const val MESSAGE_PILL_MILLIS = 4_000L
+private const val CARD_IN_MILLIS = 80
