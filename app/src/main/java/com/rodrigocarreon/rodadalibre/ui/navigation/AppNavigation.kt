@@ -25,7 +25,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.rodrigocarreon.rodadalibre.ui.screens.AuthScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.SearchStationsScreen
@@ -89,9 +88,6 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 composable(BottomNavItem.Account.route) {
                     ScreenSurface {
                         ProfileScreen(
-                            onNavigateToAuth = {
-                                navController.navigate("auth_screen")
-                            },
                             onNavigateToProfileSettings = {
                                 navController.navigate("profile_settings_screen")
                             }
@@ -109,15 +105,6 @@ fun AppNavigation(viewModel: PlacesViewModel){
                     }
                 }
 
-                composable("auth_screen") {
-                    ScreenSurface {
-                        AuthScreen(
-                            onNavigateBack = {
-                                navController.popBackStack()
-                            }
-                        )
-                    }
-                }
             }
 
             FloatingNavBar(
