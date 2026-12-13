@@ -2,19 +2,25 @@ package com.rodrigocarreon.rodadalibre.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.rodrigocarreon.rodadalibre.R
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -36,60 +42,22 @@ sealed class BottomNavItem(val route: String, val tittle:String, val icon: Int){
     object Account: BottomNavItem("account", "Perfil", ic_account)
 }
 
+private val NavBarHeight = 68.dp
+private val NavBarMargin = 16.dp
+// Space the screens leave free at the bottom so the floating bar never covers their content
+private val NavBarSpace = NavBarHeight + NavBarMargin * 2
+
 @Composable
 fun AppNavigation(viewModel: PlacesViewModel){
     val navController = rememberNavController()
 
-    val items = listOf(
-        BottomNavItem.Map,
-        BottomNavItem.Search,
-        BottomNavItem.Account
-    )
-
-    Scaffold(
-        bottomBar = {
-            NavigationBar(
-                modifier = Modifier.height(80.dp),
-                containerColor = Color(0xFF2D2D2D),
-                contentColor = Color.White
-            ){
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
-
-                items.forEach { item ->
-                    NavigationBarItem(
-                        icon = { Icon(painter = painterResource(id = item.icon), contentDescription = item.tittle) },
-                        label = {Text(item.tittle)},
-                        selected = currentRoute == item.route,
-                        onClick = {
-                            navController.navigate(item.route){
-                                navController.navigate(item.route){
-                                    navController.graph.startDestinationRoute?.let { route ->
-                                        popUpTo(route) {saveState = true}
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = colorScheme.primary,
-                            unselectedIconColor = Color.White,
-                            selectedTextColor = colorScheme.primary,
-                            unselectedTextColor = Color.White,
-                            indicatorColor = Color.Transparent
-                        )
-                    )
-                }
-            }
-        }
-    ){ paddingValues ->
+    Scaffold { paddingValues ->
         Box(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
         ) {
-            MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+            MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize(), bottomInset = NavBarSpace)
 
             NavHost(
                 navController = navController,
@@ -104,10 +72,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 }
 
                 composable(BottomNavItem.Search.route) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = colorScheme.background
-                    ) {
+                    ScreenSurface {
                         SearchStationsScreen(
                             viewModel = viewModel,
                             onStationClick = {
@@ -122,10 +87,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 }
 
                 composable(BottomNavItem.Account.route) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = colorScheme.background
-                    ) {
+                    ScreenSurface {
                         ProfileScreen(
                             onNavigateToAuth = {
                                 navController.navigate("auth_screen")
@@ -138,10 +100,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 }
 
                 composable("profile_settings_screen"){
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = colorScheme.background
-                    ) {
+                    ScreenSurface {
                         ProfileSettingsScreen(
                             onNavigateBack = {
                                 navController.popBackStack()
@@ -151,10 +110,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 }
 
                 composable("auth_screen") {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
+                    ScreenSurface {
                         AuthScreen(
                             onNavigateBack = {
                                 navController.popBackStack()
@@ -162,6 +118,84 @@ fun AppNavigation(viewModel: PlacesViewModel){
                         )
                     }
                 }
+            }
+
+            FloatingNavBar(
+                navController = navController,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
+
+/** Full-screen background for a screen over the map, leaving room for the floating nav bar. */
+@Composable
+private fun ScreenSurface(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = colorScheme.background
+    ) {
+        Box(modifier = Modifier.padding(bottom = NavBarSpace)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun FloatingNavBar(navController: NavHostController, modifier: Modifier = Modifier) {
+    val items = listOf(
+        BottomNavItem.Map,
+        BottomNavItem.Search,
+        BottomNavItem.Account
+    )
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    // Follows the phone's light/dark mode
+    val isDark = isSystemInDarkTheme()
+    val barColor = if (isDark) Color(0xFF2D2D2D) else Color.White
+    val itemColor = if (isDark) Color.White else Color(0xFF49454F)
+    // The default primary is too dark to read on the dark bar; this is its Material 3 dark-mode pair
+    val selectedColor = if (isDark) Color(0xFFD0BCFF) else colorScheme.primary
+
+    Surface(
+        modifier = modifier
+            .padding(NavBarMargin)
+            .fillMaxWidth()
+            .height(NavBarHeight),
+        shape = RoundedCornerShape(50),
+        color = barColor,
+        shadowElevation = 8.dp
+    ) {
+        NavigationBar(
+            containerColor = Color.Transparent,
+            contentColor = itemColor,
+            // The Scaffold already keeps it above the system bar
+            windowInsets = WindowInsets(0)
+        ){
+            items.forEach { item ->
+                NavigationBarItem(
+                    icon = { Icon(painter = painterResource(id = item.icon), contentDescription = item.tittle) },
+                    label = {Text(item.tittle)},
+                    selected = currentRoute == item.route,
+                    onClick = {
+                        navController.navigate(item.route){
+                            navController.navigate(item.route){
+                                navController.graph.startDestinationRoute?.let { route ->
+                                    popUpTo(route) {saveState = true}
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = selectedColor,
+                        unselectedIconColor = itemColor,
+                        selectedTextColor = selectedColor,
+                        unselectedTextColor = itemColor,
+                        indicatorColor = Color.Transparent
+                    )
+                )
             }
         }
     }

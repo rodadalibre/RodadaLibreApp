@@ -17,6 +17,8 @@ import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.maps.android.compose.MapType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -74,7 +76,12 @@ import com.rodrigocarreon.rodadalibre.ui.components.StatusPill
 import kotlinx.coroutines.delay
 
 @Composable
-fun MapScreen(viewModel: PlacesViewModel, modifier: Modifier = Modifier) {
+fun MapScreen(
+    viewModel: PlacesViewModel,
+    modifier: Modifier = Modifier,
+    // Room kept clear at the bottom for the floating nav bar drawn over the map
+    bottomInset: Dp = 0.dp
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope() // Camera animation
 
@@ -204,6 +211,8 @@ fun MapScreen(viewModel: PlacesViewModel, modifier: Modifier = Modifier) {
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState,
+                // Keeps the Google logo above the floating nav bar
+                contentPadding = PaddingValues(bottom = bottomInset),
                 properties = MapProperties(
                     isMyLocationEnabled = hasLocationPermission,
                     mapType = if (isHybridMap) MapType.HYBRID else MapType.NORMAL,
@@ -273,7 +282,7 @@ fun MapScreen(viewModel: PlacesViewModel, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomInset),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
