@@ -64,6 +64,7 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 @Composable
 fun ProfileSettingsScreen(
     onNavigateBack: () -> Unit,
+    onChangePasswordClick: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val authState by viewModel.authState.collectAsState()
@@ -99,8 +100,10 @@ fun ProfileSettingsScreen(
                 onSaveProfile = viewModel::updateProfile,
                 onEditProfile = viewModel::clearUpdateState,
                 passwordState = passwordState,
-                onChangePassword = viewModel::changePassword,
-                onClearPasswordState = viewModel::clearPasswordState,
+                onChangePasswordClick = {
+                    viewModel.clearPasswordState()
+                    onChangePasswordClick()
+                },
                 deleteState = deleteState,
                 onDeleteAccount = viewModel::deleteAccount,
                 onClearDeleteState = viewModel::clearDeleteState,
@@ -117,8 +120,7 @@ private fun ProfileSettingsContent(
     onSaveProfile: (String, String) -> Unit,
     onEditProfile: () -> Unit,
     passwordState: ChangePasswordState,
-    onChangePassword: (String, String, String) -> Unit,
-    onClearPasswordState: () -> Unit,
+    onChangePasswordClick: () -> Unit,
     deleteState: DeleteAccountState,
     onDeleteAccount: (String) -> Unit,
     onClearDeleteState: () -> Unit,
@@ -136,27 +138,6 @@ private fun ProfileSettingsContent(
             onDismiss = {
                 showDeleteDialog = false
                 onClearDeleteState()
-            }
-        )
-    }
-
-    var showPasswordDialog by remember {
-        mutableStateOf(false)
-    }
-
-    // Close the dialog once the password is saved; the success message stays on the screen
-    LaunchedEffect(passwordState) {
-        if (passwordState is ChangePasswordState.Saved) showPasswordDialog = false
-    }
-
-    if (showPasswordDialog) {
-        ChangePasswordDialog(
-            state = passwordState,
-            onConfirm = onChangePassword,
-            onEdit = onClearPasswordState,
-            onDismiss = {
-                showPasswordDialog = false
-                onClearPasswordState()
             }
         )
     }
@@ -281,10 +262,7 @@ private fun ProfileSettingsContent(
                         AccountOption(
                             title = "Cambiar contraseña",
                             iconRes = R.drawable.ic_lock,
-                            onClick = {
-                                onClearPasswordState()
-                                showPasswordDialog = true
-                            }
+                            onClick = onChangePasswordClick
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -333,98 +311,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     ) {
         content()
     }
-}
-
-@Composable
-private fun ChangePasswordDialog(
-    state: ChangePasswordState,
-    onConfirm: (String, String, String) -> Unit,
-    onEdit: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    var currentPassword by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var passwordConfirmation by remember { mutableStateOf("") }
-
-    val isSaving = state is ChangePasswordState.Saving
-    // Same rules as the backend: min 6, confirmed, different from the current one
-    val validationError = when {
-        password.isNotEmpty() && password.length < 6 -> "Debe tener al menos 6 caracteres"
-        passwordConfirmation.isNotEmpty() && password != passwordConfirmation -> "Las contraseñas no coinciden"
-        password.isNotEmpty() && password == currentPassword -> "Debe ser distinta a la actual"
-        else -> null
-    }
-    val canSave = currentPassword.isNotEmpty() && password.isNotEmpty() &&
-        passwordConfirmation.isNotEmpty() && validationError == null && !isSaving
-
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text(text = "Cambiar contraseña") },
-        text = {
-            Column {
-                PasswordField(
-                    label = "Contraseña actual",
-                    value = currentPassword,
-                    onValueChange = {
-                        currentPassword = it
-                        onEdit()
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                PasswordField(
-                    label = "Nueva contraseña",
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        onEdit()
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                PasswordField(
-                    label = "Confirmar nueva contraseña",
-                    value = passwordConfirmation,
-                    onValueChange = {
-                        passwordConfirmation = it
-                        onEdit()
-                    }
-                )
-                val error = validationError ?: when (state) {
-                    is ChangePasswordState.WrongCurrentPassword -> "La contraseña actual es incorrecta"
-                    is ChangePasswordState.Error -> "No se pudo cambiar la contraseña. Inténtalo de nuevo."
-                    else -> null
-                }
-                if (error != null) {
-                    ProfileUpdateMessage(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(currentPassword, password, passwordConfirmation) },
-                enabled = canSave
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text(text = "Guardar")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving
-            ) {
-                Text(text = "Cancelar")
-            }
-        }
-    )
 }
 
 @Composable

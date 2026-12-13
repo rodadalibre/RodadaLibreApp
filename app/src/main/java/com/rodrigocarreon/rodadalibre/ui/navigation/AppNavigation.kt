@@ -27,7 +27,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.rodrigocarreon.rodadalibre.ui.screens.ChangePasswordScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.SearchStationsScreen
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.PlacesViewModel
@@ -102,6 +105,22 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 composable("profile_settings_screen"){
                     ScreenSurface {
                         ProfileSettingsScreen(
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onChangePasswordClick = {
+                                navController.navigate("change_password_screen")
+                            }
+                        )
+                    }
+                }
+
+                composable("change_password_screen") { entry ->
+                    // Shares the settings screen's ViewModel so it shows "Contraseña actualizada" on return
+                    val settingsEntry = remember(entry) { navController.getBackStackEntry("profile_settings_screen") }
+                    ScreenSurface {
+                        ChangePasswordScreen(
+                            viewModel = hiltViewModel(settingsEntry),
                             onNavigateBack = {
                                 navController.popBackStack()
                             }
