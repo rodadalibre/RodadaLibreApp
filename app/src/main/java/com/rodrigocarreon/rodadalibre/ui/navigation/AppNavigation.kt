@@ -2,7 +2,6 @@ package com.rodrigocarreon.rodadalibre.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -48,12 +47,17 @@ sealed class BottomNavItem(val route: String, val tittle:String, val icon: Int){
 
 private val NavBarHeight = 68.dp
 private val NavBarMargin = 16.dp
+private val MainTabs = listOf(BottomNavItem.Map, BottomNavItem.Search, BottomNavItem.Account)
 // Space the screens leave free at the bottom so the floating bar never covers their content
 private val NavBarSpace = NavBarHeight + NavBarMargin * 2
 
 @Composable
 fun AppNavigation(viewModel: PlacesViewModel){
     val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    // The island is only for the three main tabs; sub screens (settings, password) hide it
+    val showNavBar = currentRoute == null || MainTabs.any { it.route == currentRoute }
 
     Scaffold { paddingValues ->
         Box(
@@ -103,7 +107,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 }
 
                 composable("profile_settings_screen"){
-                    ScreenSurface {
+                    ScreenSurface(reserveNavBar = false) {
                         ProfileSettingsScreen(
                             onNavigateBack = {
                                 navController.popBackStack()
@@ -118,7 +122,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 composable("change_password_screen") { entry ->
                     // Shares the settings screen's ViewModel so it shows "Contraseña actualizada" on return
                     val settingsEntry = remember(entry) { navController.getBackStackEntry("profile_settings_screen") }
-                    ScreenSurface {
+                    ScreenSurface(reserveNavBar = false) {
                         ChangePasswordScreen(
                             viewModel = hiltViewModel(settingsEntry),
                             onNavigateBack = {
@@ -130,26 +134,30 @@ fun AppNavigation(viewModel: PlacesViewModel){
 
             }
 
-            FloatingNavBar(
-                navController = navController,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            if (showNavBar) {
+                FloatingNavBar(
+                    navController = navController,
+                    currentRoute = currentRoute,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
     }
 }
 
-/** Full-screen background for a screen over the map, leaving room for the floating nav bar. */
+/** Full-screen background for a screen over the map; main tabs leave room for the floating nav bar. */
 @Composable
-private fun ScreenSurface(content: @Composable () -> Unit) {
+private fun ScreenSurface(reserveNavBar: Boolean = true, content: @Composable () -> Unit) {
+    val bottomSpace = if (reserveNavBar) NavBarSpace else 0.dp
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = colorScheme.background
     ) {
         Box(
             modifier = Modifier
-                .padding(bottom = NavBarSpace)
+                .padding(bottom = bottomSpace)
                 // The keyboard covers the nav bar space first, so imePadding() only adds the rest
-                .consumeWindowInsets(PaddingValues(bottom = NavBarSpace))
+                .consumeWindowInsets(PaddingValues(bottom = bottomSpace))
         ) {
             content()
         }
@@ -157,20 +165,12 @@ private fun ScreenSurface(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FloatingNavBar(navController: NavHostController, modifier: Modifier = Modifier) {
-    val items = listOf(
-        BottomNavItem.Map,
-        BottomNavItem.Search,
-        BottomNavItem.Account
-    )
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-    // Follows the phone's light/dark mode
-    val isDark = isSystemInDarkTheme()
-    val barColor = if (isDark) Color(0xFF2D2D2D) else Color.White
-    val itemColor = if (isDark) Color.White else Color(0xFF49454F)
-    // The default primary is too dark to read on the dark bar; this is its Material 3 dark-mode pair
-    val selectedColor = if (isDark) Color(0xFFD0BCFF) else colorScheme.primary
+private fun FloatingNavBar(navController: NavHostController, currentRoute: String?, modifier: Modifier = Modifier) {
+    // Light only, like the rest of the app (there is no dark theme yet)
+    val itemColor = Color(0xFF49454F)
+    val selectedColor = colorScheme.primary
+    // Tinted pill behind the selected tab so it stands out more
+    val indicatorColor = colorScheme.primary.copy(alpha = 0.12f)
 
     Surface(
         modifier = modifier
@@ -178,7 +178,7 @@ private fun FloatingNavBar(navController: NavHostController, modifier: Modifier 
             .fillMaxWidth()
             .height(NavBarHeight),
         shape = RoundedCornerShape(50),
-        color = barColor,
+        color = Color.White,
         shadowElevation = 8.dp
     ) {
         NavigationBar(
@@ -187,7 +187,7 @@ private fun FloatingNavBar(navController: NavHostController, modifier: Modifier 
             // The Scaffold already keeps it above the system bar
             windowInsets = WindowInsets(0)
         ){
-            items.forEach { item ->
+            MainTabs.forEach { item ->
                 NavigationBarItem(
                     icon = { Icon(painter = painterResource(id = item.icon), contentDescription = item.tittle) },
                     label = {Text(item.tittle)},
@@ -208,7 +208,7 @@ private fun FloatingNavBar(navController: NavHostController, modifier: Modifier 
                         unselectedIconColor = itemColor,
                         selectedTextColor = selectedColor,
                         unselectedTextColor = itemColor,
-                        indicatorColor = Color.Transparent
+                        indicatorColor = indicatorColor
                     )
                 )
             }
