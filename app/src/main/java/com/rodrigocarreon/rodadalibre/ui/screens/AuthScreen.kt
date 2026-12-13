@@ -30,7 +30,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,8 +64,35 @@ fun AuthScreen(
     onAuthenticated: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel()
 ){
-    var isLoginMode by remember {mutableStateOf(true)}
+    var isLoginMode by rememberSaveable { mutableStateOf(true) }
 
+    fun switchMode() {
+        isLoginMode = !isLoginMode
+        // The last error belongs to the other form
+        viewModel.resetState()
+    }
+
+    // Back from sign up returns to login, like a separate screen
+    BackHandler(enabled = !isLoginMode) { switchMode() }
+
+    // Login and sign up are separate screens: each starts empty and keeps nothing from the other
+    key(isLoginMode) {
+        AuthForm(
+            isLoginMode = isLoginMode,
+            onSwitchMode = ::switchMode,
+            onAuthenticated = onAuthenticated,
+            viewModel = viewModel
+        )
+    }
+}
+
+@Composable
+private fun AuthForm(
+    isLoginMode: Boolean,
+    onSwitchMode: () -> Unit,
+    onAuthenticated: () -> Unit,
+    viewModel: LoginViewModel
+){
     var firstName by remember {mutableStateOf("")}
     var lastName by remember {mutableStateOf("")}
     var email by remember { mutableStateOf("") }
@@ -209,11 +239,7 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             TextButton(
-                onClick = {
-                    isLoginMode = !isLoginMode
-                    // The last error belongs to the other form
-                    viewModel.resetState()
-                }
+                onClick = onSwitchMode
             ) {
                 Text(
                     text = buildAnnotatedString {
