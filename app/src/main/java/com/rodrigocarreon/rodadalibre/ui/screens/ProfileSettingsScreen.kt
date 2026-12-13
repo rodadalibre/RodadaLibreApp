@@ -1,8 +1,15 @@
 package com.rodrigocarreon.rodadalibre.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -162,16 +169,17 @@ private fun ProfileSettingsContent(
         mutableStateOf(user.last_name ?: "")
     }
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color(0xFFF6F6F8))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -183,109 +191,147 @@ private fun ProfileSettingsContent(
                 )
             }
             Text(
-                text = "Profile",
+                text = "Perfil",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp)
-        ) {
-            Spacer(modifier = Modifier.height(20.dp))
-
-            ProfileTextField(
-                label = "First Name",
-                value = firstName,
-                onValueChange = {
-                    firstName = it
-                    onEditProfile()
-                }
-            )
-            Spacer(modifier = Modifier.height(22.dp))
-            ProfileTextField(
-                label = "Last Name",
-                value = lastName,
-                onValueChange = {
-                    lastName = it
-                    onEditProfile()
-                }
-            )
-            Spacer(modifier = Modifier.height(22.dp))
-            val isSaving = updateState is ProfileUpdateState.Saving
-            val hasChanges = firstName.trim() != user.first_name || lastName.trim() != user.last_name
-            Button(
-                onClick = {
-                    onSaveProfile(firstName, lastName)
-                },
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-                // The backend requires both names
-                enabled = firstName.isNotBlank() && lastName.isNotBlank() && hasChanges && !isSaving
+                    // Only scrollable when the content doesn't fit
+                    .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                    // At least the screen height, so the account section can sit at the bottom
+                    .heightIn(min = maxHeight)
+                    .padding(20.dp)
             ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp
+                SectionTitle("Datos Personales")
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        ProfileTextField(
+                            label = "Nombre",
+                            value = firstName,
+                            onValueChange = {
+                                firstName = it
+                                onEditProfile()
+                            }
+                        )
+                        ProfileTextField(
+                            label = "Apellido",
+                            value = lastName,
+                            onValueChange = {
+                                lastName = it
+                                onEditProfile()
+                            }
+                        )
+                        val isSaving = updateState is ProfileUpdateState.Saving
+                        val hasChanges = firstName.trim() != user.first_name || lastName.trim() != user.last_name
+                        Column {
+                            Button(
+                                onClick = {
+                                    onSaveProfile(firstName, lastName)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                // The backend requires both names
+                                enabled = firstName.isNotBlank() && lastName.isNotBlank() && hasChanges && !isSaving
+                            ) {
+                                if (isSaving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Guardar cambios",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            when (updateState) {
+                                is ProfileUpdateState.Saved -> ProfileUpdateMessage(
+                                    text = "Cambios guardados",
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                is ProfileUpdateState.Error -> ProfileUpdateMessage(
+                                    text = "No se pudieron guardar los cambios. Inténtalo de nuevo.",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+                // Pushes the account section to the bottom when there is room
+                Spacer(modifier = Modifier.weight(1f))
+                SectionTitle("Información de la cuenta")
+                SettingsCard {
+                    Column {
+                        AccountOption(
+                            title = "Cambiar contraseña",
+                            iconRes = R.drawable.ic_lock,
+                            onClick = {
+                                onClearPasswordState()
+                                showPasswordDialog = true
+                            }
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        AccountOption(
+                            title = "Eliminar mi cuenta",
+                            iconRes = R.drawable.ic_delete,
+                            color = MaterialTheme.colorScheme.error,
+                            onClick = {
+                                onClearDeleteState()
+                                showDeleteDialog = true
+                            }
+                        )
+                    }
+                }
+                if (passwordState is ChangePasswordState.Saved) {
+                    ProfileUpdateMessage(
+                        text = "Contraseña actualizada",
+                        color = MaterialTheme.colorScheme.primary
                     )
-                } else {
-                    Text(
-                        text = "Guardar cambios",
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
-            when (updateState) {
-                is ProfileUpdateState.Saved -> ProfileUpdateMessage(
-                    text = "Cambios guardados",
-                    color = MaterialTheme.colorScheme.primary
-                )
-                is ProfileUpdateState.Error -> ProfileUpdateMessage(
-                    text = "No se pudieron guardar los cambios. Inténtalo de nuevo.",
-                    color = MaterialTheme.colorScheme.error
-                )
-                else -> Unit
-            }
-            Spacer(modifier = Modifier.weight(1f))
-
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(28.dp))
-            Text(
-                text = "Account Information",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            AccountOption(
-                title = "Cambiar contraseña",
-                onClick = {
-                    onClearPasswordState()
-                    showPasswordDialog = true
-                }
-            )
-            if (passwordState is ChangePasswordState.Saved) {
-                ProfileUpdateMessage(
-                    text = "Contraseña actualizada",
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            AccountOption(
-                title = "Eliminar mi cuenta",
-                onClick = {
-                    onClearDeleteState()
-                    showDeleteDialog = true
-                }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(bottom = 12.dp)
+    )
+}
+
+/** White rounded card with a light border that groups a section. */
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        content()
     }
 }
 
@@ -506,16 +552,14 @@ private fun ProfileTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(80.dp),
+        modifier = Modifier.fillMaxWidth(),
         label = {
             Text(text = label)
         },
         textStyle = MaterialTheme.typography.bodyLarge,
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
             disabledTextColor = MaterialTheme.colorScheme.onSurface,
             disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -527,27 +571,36 @@ private fun ProfileTextField(
 @Composable
 private fun AccountOption(
     title: String,
-    onClick: () -> Unit
+    iconRes: Int,
+    onClick: () -> Unit,
+    color: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
+            .height(60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-
+        // Decorative: the title says what the option does
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(22.dp)
+        )
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            color = color
         )
-
         Icon(
             painter = painterResource(id = R.drawable.ic_chevron_right),
-            contentDescription = null
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    HorizontalDivider()
 }
-
