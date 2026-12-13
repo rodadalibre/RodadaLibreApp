@@ -1,6 +1,9 @@
 package com.rodrigocarreon.rodadalibre.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -57,37 +60,55 @@ fun ProfileScreen(
 @Composable
 fun GuestProfileContent(onLoginClick: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(10.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_account),
-            contentDescription = "Perfil vacío",
-            modifier = Modifier.size(120.dp),
-            tint = Color.Gray
-        )
-        Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "¿No te has registrado?",
+            text = "Perfil",
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Sé parte de la familia ciclista más grande de Aguascalientes.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.Gray,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        Button(
-            onClick = onLoginClick,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text("Iniciar Sesión / Registrarse", fontWeight = FontWeight.Bold)
+
+        // Centered in the space left under the title; scrolls instead when it doesn't fit
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Decorative: the text below says what the screen is for
+                Image(
+                    painter = painterResource(id = R.drawable.ill_cyclist_city),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth(0.8f).aspectRatio(240f / 150f)
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+                Text(
+                    text = "¿No te has registrado?",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Sé parte de la familia ciclista más grande de Aguascalientes.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+                Button(
+                    onClick = onLoginClick,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Iniciar Sesión / Registrarse", fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

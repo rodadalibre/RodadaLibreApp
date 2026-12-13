@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest profile illustration: a cyclist riding past the city skyline -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="150dp"
+    android:viewportWidth="240"
+    android:viewportHeight="150">
+
+    <!-- Skyline -->
+    <path android:fillColor="#DCE3EC" android:pathData="M62,74h24v56h-24z" />
+    <path android:fillColor="#DCE3EC" android:pathData="M86,52h20v78h-20z" />
+    <path android:fillColor="#DCE3EC" android:pathData="M150,30h16v100h-16zM151,30l7,-14l7,14z" />
+    <path android:fillColor="#DCE3EC" android:pathData="M166,62h22v68h-22z" />
+    <path android:fillColor="#DCE3EC" android:pathData="M188,84h16v46h-16z" />
+
+    <!-- Trees -->
+    <path android:strokeColor="#2F7A55" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M40,130V98" />
+    <path android:fillColor="#5CC08A" android:pathData="M26,92a14,20 0,1 0,28 0a14,20 0,1 0,-28 0z" />
+    <path android:strokeColor="#2F7A55" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M212,130V106" />
+    <path android:fillColor="#5CC08A" android:pathData="M201,102a11,16 0,1 0,22 0a11,16 0,1 0,-22 0z" />
+
+    <!-- Ground -->
+    <path android:strokeColor="#3B3B4F" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M18,131H222" />
+
+    <!-- Wheels -->
+    <path android:strokeColor="#3B3B4F" android:strokeWidth="4" android:pathData="M68,108a22,22 0,1 0,44 0a22,22 0,1 0,-44 0z" />
+    <path android:strokeColor="#3B3B4F" android:strokeWidth="4" android:pathData="M138,108a22,22 0,1 0,44 0a22,22 0,1 0,-44 0z" />
+
+    <!-- Frame -->
+    <path
+        android:strokeColor="#2E9E7A"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M90,108L116,108L150,78L110,78ZM116,108L106,70M150,78L160,108M150,78L147,64L158,62M99,70H113" />
+
+    <!-- Rider: leg, torso, backpack, arm, head and helmet -->
+    <path
+        android:strokeColor="#2B2D42"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M108,68L130,86L118,106" />
+    <path
+        android:strokeColor="#3DBE8B"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:pathData="M108,66L126,44" />
+    <path android:fillColor="#4B4A8F" android:pathData="M96,42l14,-8l10,16l-14,8z" />
+    <path
+        android:strokeColor="#F2C29B"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M126,46L150,64" />
+    <path android:fillColor="#F2C29B" android:pathData="M124,30a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+    <path android:fillColor="#6750A4" android:pathData="M122,29a11,10 0,0 1,22 0z" />
+</vector>
