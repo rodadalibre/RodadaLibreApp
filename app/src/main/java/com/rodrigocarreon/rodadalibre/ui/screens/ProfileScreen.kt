@@ -1,6 +1,11 @@
 package com.rodrigocarreon.rodadalibre.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -54,61 +59,130 @@ fun ProfileScreen(
 }
 
 @Composable
-fun UserProfileContent(user: User, onLogoutClick: () -> Unit, onProfileSettingsClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(48.dp))
-        Surface(
-            modifier = Modifier.size(120.dp),
-            shape = RoundedCornerShape(60.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+fun UserProfileContent(
+    user: User,
+    onLogoutClick: () -> Unit,
+    onProfileSettingsClick: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
+        Text(
+            text = "Perfil",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                // Only scrollable when the content doesn't fit
+                .verticalScroll(scrollState, enabled = scrollState.maxValue > 0)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Icon(
-                painter = painterResource(id=R.drawable.ic_account),
-                contentDescription = "Avatar",
-                modifier = Modifier.padding(24.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            ProfileCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        modifier = Modifier.size(88.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        // Decorative: the greeting below names the user
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_account),
+                            contentDescription = null,
+                            modifier = Modifier.padding(18.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "¡Hola, ${user.first_name}!",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = user.email,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            ProfileCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onProfileSettingsClick)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_account),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ver Perfil",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Información personal y contraseña",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = "¡Hola, ${user.first_name}!",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = user.email,
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.Gray
-        )
-        Spacer(modifier = Modifier.weight(0.1f))
-        OutlinedButton(
-            onClick = onProfileSettingsClick,
-            modifier = Modifier.fillMaxWidth(0.5f).height(50.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        ) {
-            Text("Ver Perfil", fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.weight(1f))
         OutlinedButton(
             onClick = onLogoutClick,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            // Pinned at the bottom, outside the scroll
+            modifier = Modifier
+                .padding(20.dp)
+                .fillMaxWidth()
+                .height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White,
                 contentColor = MaterialTheme.colorScheme.error
             ),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
         ) {
-            Icon(painter = painterResource(id=R.drawable.ic_logout), contentDescription = "Salir")
+            Icon(painter = painterResource(id = R.drawable.ic_logout), contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text("Cerrar Sesión", fontWeight = FontWeight.Bold)
         }
-        Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+/** White rounded card with a light border, as used on the profile screen. */
+@Composable
+private fun ProfileCard(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        content()
     }
 }
