@@ -14,12 +14,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.BitmapDescriptor
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +67,7 @@ import com.rodrigocarreon.rodadalibre.ui.components.icon_myLocation
 
 import com.rodrigocarreon.rodadalibre.core.pinBitmapDescriptor
 import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
+import com.rodrigocarreon.rodadalibre.ui.components.ConnectionPill
 import com.rodrigocarreon.rodadalibre.ui.components.PlaceCard
 import com.rodrigocarreon.rodadalibre.ui.components.icon_map
 import com.rodrigocarreon.rodadalibre.ui.components.StatusPill
@@ -323,27 +322,7 @@ private fun MapHeader(isOnline: Boolean) {
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (isOnline) Color(0xFFE3F4EA) else Color(0xFFF1F1F1)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(if (isOnline) Color(0xFF2E9E5B) else Color(0xFF8A8A8A), CircleShape)
-                    )
-                    Text(
-                        text = if (isOnline) "En línea" else "Offline",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isOnline) Color(0xFF1B5E37) else Color(0xFF4A4A4A)
-                    )
-                }
-            }
+            ConnectionPill(isOnline = isOnline)
         }
     }
 }

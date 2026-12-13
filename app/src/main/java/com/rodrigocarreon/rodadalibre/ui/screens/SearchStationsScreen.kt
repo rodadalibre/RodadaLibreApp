@@ -4,7 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.location.Location
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,12 +19,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.rodrigocarreon.rodadalibre.R
 import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.domain.model.Place
+import com.rodrigocarreon.rodadalibre.ui.components.ConnectionPill
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.PlacesViewModel
 import java.util.Locale
 
@@ -57,56 +59,78 @@ fun SearchStationsScreen(
         }
     }
 
-    val filteredStations = remember(searchQuery, places, userLat, userLon) {
+    var sortByName by rememberSaveable { mutableStateOf(false) }
+    val totalStations = remember(places) { places.count { it.type == PlaceType.STATION } }
+    // shortcut: re-checked only when the places change, not on every connectivity change; upgrade to a ConnectivityManager callback flow if it lags
+    val isOnline = remember(places) { viewModel.isInternetAvailable() }
+
+    val filteredStations = remember(searchQuery, places, userLat, userLon, sortByName) {
         val filtered = places.filter { place ->
             place.type == PlaceType.STATION &&
                     place.name.contains(searchQuery, ignoreCase = true)
         }
-        if(userLat != null && userLon != null){
+        val withDistance = if (userLat != null && userLon != null) {
             filtered.map { place ->
                 val results = FloatArray(1)
-                val pLat = place.latitude ?: 0.0
-                val pLon = place.longitude ?: 0.0
-
-                Location.distanceBetween(userLat!!, userLon!!, pLat, pLon, results)
-
-                Pair(place, results[0])
-            }.sortedBy { it.second }
-        }else{
-            filtered.map { Pair(it, null) }
+                Location.distanceBetween(userLat!!, userLon!!, place.latitude, place.longitude, results)
+                Pair<Place, Float?>(place, results[0])
+            }
+        } else {
+            filtered.map { Pair<Place, Float?>(it, null) }
         }
+        if (sortByName) withDistance.sortedBy { it.first.name.lowercase() }
+        else withDistance.sortedBy { it.second ?: Float.MAX_VALUE }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text(
-            text = "Estaciones",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 16.dp, top = 10.dp)
-        )
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Buscar estaciones por nombre...") },
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_search),
-                    contentDescription = "Buscar"
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Estaciones",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
                 )
-            },
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = Color.LightGray
-            )
-        )
+                ConnectionPill(isOnline = isOnline)
+            }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Buscar estación...") },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_search),
+                            contentDescription = null
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color(0xFFF1F1F4),
+                        unfocusedContainerColor = Color(0xFFF1F1F4),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    )
+                )
+                SortMenuButton(sortByName = sortByName, onSortByNameChange = { sortByName = it })
+            }
+        }
+
         if (filteredStations.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -118,11 +142,11 @@ fun SearchStationsScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 80.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(filteredStations) { (station, distance) ->
+                items(filteredStations, key = { it.first.id }) { (station, distance) ->
                     StationItemCard(
                         station = station,
                         distanceInMeters = distance,
@@ -135,61 +159,138 @@ fun SearchStationsScreen(
                 }
             }
         }
+
+        // Offline only: tells the user the list still works without a connection
+        if (!isOnline) {
+            Surface(color = Color(0xFFF6F6F8), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = if (totalStations == 1) "1 estación descargada · Disponible sin red"
+                    else "$totalStations estaciones descargadas · Disponibles sin red",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF5F5F66),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Button next to the search field that opens the sort options. */
+@Composable
+private fun SortMenuButton(sortByName: Boolean, onSortByNameChange: (Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_tune),
+                contentDescription = "Ordenar estaciones"
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = Color.White
+        ) {
+            listOf(false to "Más cercanas", true to "Nombre (A-Z)").forEach { (byName, label) ->
+                val isSelected = sortByName == byName
+                DropdownMenuItem(
+                    text = { Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = {
+                        onSortByNameChange(byName)
+                        expanded = false
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_check),
+                                contentDescription = "Seleccionado",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else null
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun StationItemCard(station: Place, distanceInMeters: Float?, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable{
-            onClick()
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+fun StationItemCard(
+    station: Place,
+    distanceInMeters: Float?,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.Top
         ) {
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(64.dp)
             ) {
+                // Decorative: every row is a station
                 Icon(
                     painter = painterResource(id = R.drawable.ic_bikestation),
-                    contentDescription = "Estación",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(16.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = station.name,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = station.name,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (distanceInMeters != null) {
+                        Text(
+                            text = formatDistance(distanceInMeters),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
                 Text(
                     text = station.description ?: "Sin descripción",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray,
-                    maxLines = 2
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-            }
-            if(distanceInMeters != null){
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = formatDistance(distanceInMeters),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                station.capacity?.let { capacity ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFF1F1F4),
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Text(
+                            text = "Capacidad: $capacity",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
             }
         }
     }
