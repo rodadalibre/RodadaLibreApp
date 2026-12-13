@@ -1,14 +1,11 @@
 package com.rodrigocarreon.rodadalibre.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,46 +36,46 @@ fun CategoryFilterMenu(
     onCategorySelected: (String) -> Unit
 ){
     val categories = listOf(
-        CategoryItem("all", "TODOS", icon_map),
-        CategoryItem("STATION", "ESTACIONES", icon_bikestation),
-        CategoryItem("WORKSHOP", "AGENCIAS", icon_workshop),
-        CategoryItem("STORE", "TIENDAS", icon_store),
-        CategoryItem("RESTROOM", "BAÑOS", icon_wc)
+        CategoryItem("all", "Todos", icon_map),
+        CategoryItem("STATION", "Estaciones", icon_bikestation),
+        CategoryItem("WORKSHOP", "Agencias", icon_workshop),
+        CategoryItem("STORE", "Tiendas", icon_store),
+        CategoryItem("RESTROOM", "Baños", icon_wc)
     )
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(categories){ category ->
             val isSelected = selectedCategory == category.id
-
             val mainColor = MaterialTheme.colorScheme.primary
+            val contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
 
             Surface(
-                modifier = Modifier.clickable{onCategorySelected(category.id)},
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, mainColor),
-                color = if (isSelected) mainColor else Color.White
+                onClick = { onCategorySelected(category.id) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSelected) mainColor else Color.White,
+                border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 2.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    // Decorative: the label already names the category
                     Icon(
                         painter = painterResource(category.icon),
-                        contentDescription = category.title,
+                        contentDescription = null,
                         tint = if (isSelected) Color.White else mainColor,
                         modifier = Modifier.size(18.dp)
                     )
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
                     Text(
                         text = category.title,
-                        color = if (isSelected) Color.White else mainColor,
+                        color = contentColor,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
