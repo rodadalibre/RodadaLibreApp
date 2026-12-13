@@ -4,6 +4,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +56,8 @@ fun AppNavigation(viewModel: PlacesViewModel){
         Box(
             modifier = Modifier
                 .padding(paddingValues)
+                // Tells imePadding() below that this space is already taken
+                .consumeWindowInsets(paddingValues)
                 .fillMaxSize()
         ) {
             MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize(), bottomInset = NavBarSpace)
@@ -122,7 +126,12 @@ private fun ScreenSurface(content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         color = colorScheme.background
     ) {
-        Box(modifier = Modifier.padding(bottom = NavBarSpace)) {
+        Box(
+            modifier = Modifier
+                .padding(bottom = NavBarSpace)
+                // The keyboard covers the nav bar space first, so imePadding() only adds the rest
+                .consumeWindowInsets(PaddingValues(bottom = NavBarSpace))
+        ) {
             content()
         }
     }
