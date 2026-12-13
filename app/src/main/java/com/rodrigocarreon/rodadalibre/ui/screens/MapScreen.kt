@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.ui.graphics.toArgb
 import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.maps.android.compose.MapType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -92,7 +91,6 @@ fun MapScreen(
 
     var selectedPlace by remember { mutableStateOf<Place?>(null) }
     var userLatLng by remember { mutableStateOf<LatLng?>(null) }
-    var isHybridMap by remember { mutableStateOf(false) }
 
     val isLoading by viewModel.isLoading.collectAsState()
     val isLoadingArea by viewModel.isLoadingArea.collectAsState()
@@ -215,7 +213,6 @@ fun MapScreen(
                 contentPadding = PaddingValues(bottom = bottomInset),
                 properties = MapProperties(
                     isMyLocationEnabled = hasLocationPermission,
-                    mapType = if (isHybridMap) MapType.HYBRID else MapType.NORMAL,
                     mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style)
                 ),
                 uiSettings = MapUiSettings(
@@ -290,9 +287,6 @@ fun MapScreen(
                     MapRoundButton(iconRes = icon_myLocation, description = "Mi ubicación") {
                         centerCameraOnUser(animate = true)
                     }
-                }
-                MapRoundButton(iconRes = R.drawable.ic_layers, description = "Cambiar tipo de mapa") {
-                    isHybridMap = !isHybridMap
                 }
 
                 selectedPlace?.let { place ->
