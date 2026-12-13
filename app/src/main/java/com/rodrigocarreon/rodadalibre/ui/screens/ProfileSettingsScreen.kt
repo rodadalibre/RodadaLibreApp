@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -324,25 +326,57 @@ private fun DeleteAccountDialog(
 
     val isDeleting = state is DeleteAccountState.Deleting
 
-    AlertDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
-        title = { Text(text = "Eliminar mi cuenta") },
-        text = {
-            Column {
+    Dialog(onDismissRequest = { if (!isDeleting) onDismiss() }) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(Color(0xFFFDE4E4), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Decorative: the title says what the dialog is for
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_delete),
+                        contentDescription = null,
+                        tint = DangerRed,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Tu cuenta y tus solicitudes de cambio se eliminarán para siempre. " +
+                    text = "Eliminar mi cuenta",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Tu cuenta y tus solicitudes de cambio se eliminarán de forma permanente. " +
                         "Esta acción no se puede deshacer.",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                PasswordField(
-                    label = "Contraseña actual",
-                    value = currentPassword,
-                    onValueChange = {
-                        currentPassword = it
-                        onEdit()
-                    }
-                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(text = "Confirma tu contraseña actual", style = MaterialTheme.typography.labelLarge)
+                    PasswordField(
+                        value = currentPassword,
+                        onValueChange = {
+                            currentPassword = it
+                            onEdit()
+                        }
+                    )
+                }
                 val error = when (state) {
                     is DeleteAccountState.WrongPassword -> "La contraseña es incorrecta"
                     is DeleteAccountState.Error -> "No se pudo eliminar la cuenta. Inténtalo de nuevo."
@@ -354,39 +388,45 @@ private fun DeleteAccountDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(currentPassword) },
-                enabled = currentPassword.isNotEmpty() && !isDeleting,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                if (isDeleting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                } else {
-                    Text(text = "Eliminar")
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        enabled = !isDeleting,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text(text = "Cancelar", fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = { onConfirm(currentPassword) },
+                        enabled = currentPassword.isNotEmpty() && !isDeleting,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White)
+                    ) {
+                        if (isDeleting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = DangerRed
+                            )
+                        } else {
+                            Text(text = "Eliminar", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isDeleting
-            ) {
-                Text(text = "Cancelar")
-            }
         }
-    )
+    }
 }
+
+private val DangerRed = Color(0xFFD92D20)
 
 @Composable
 private fun PasswordField(
-    label: String,
     value: String,
     onValueChange: (String) -> Unit
 ) {
@@ -396,8 +436,11 @@ private fun PasswordField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(text = label) },
         singleLine = true,
+        leadingIcon = {
+            // Decorative: the label above names the field
+            Icon(painter = painterResource(id = R.drawable.ic_lock), contentDescription = null)
+        },
         visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
             IconButton(onClick = { isVisible = !isVisible }) {
@@ -410,7 +453,10 @@ private fun PasswordField(
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+        )
     )
 }
 
