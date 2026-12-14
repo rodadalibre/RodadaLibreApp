@@ -1,21 +1,22 @@
 package com.rodrigocarreon.rodadalibre.ui.components
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
@@ -38,13 +40,16 @@ import com.rodrigocarreon.rodadalibre.domain.model.Place
 
 val icon_myLocation = R.drawable.ic_mylocation;
 
-/** Floating card over the map with the selected place's info and directions. */
+/**
+ * Sheet over the bottom of the map with the selected place's info, directions and photos.
+ * [bottomInset] keeps its content clear of the floating nav bar drawn over it.
+ */
 @Composable
 fun PlaceCard(
     place: Place,
     isOnline: Boolean,
     distanceKm: Float?,
-    onClose: () -> Unit,
+    bottomInset: Dp,
     modifier: Modifier = Modifier
 ){
     val context = LocalContext.current
@@ -52,121 +57,183 @@ fun PlaceCard(
         place.description?.takeIf { it.isNotBlank() },
         distanceKm?.let { "%.1f km".format(it) }
     ).joinToString(" · ")
+    val details = placeDetails(place)
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        shadowElevation = 6.dp
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = Color(0xFFF7F7F9),
+        shadowElevation = 8.dp
     ) {
         Column(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(top = 10.dp, bottom = 16.dp + bottomInset),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ){
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
+            // Decorative handle; tapping the map closes the sheet
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 36.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
+            )
+
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
                         text = place.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
                     )
-                    if (subtitle.isNotEmpty()) {
+                    Surface(shape = RoundedCornerShape(50), color = Color(0xFFE3F4EA)) {
+                        Text(
+                            text = typeLabel(place),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF1B5E37),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                if (subtitle.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_place),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                IconButton(onClick = onClose) {
+
+                if (details.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        details.forEach { detail ->
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFECECF0)) {
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val uri =
+                            "https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}&travelmode=bicycling".toUri()
+
+                        val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+                        mapIntent.setPackage("com.google.android.apps.maps")
+
+                        try{
+                            context.startActivity(mapIntent)
+                        }catch (e: Exception){
+                            // If maps app not work use web maps
+                            val webIntent = Intent(Intent.ACTION_VIEW, uri)
+                            context.startActivity(webIntent)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ){
                     Icon(
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = "Cerrar",
+                        painter = painterResource(id = R.drawable.ic_directions),
+                        contentDescription = null,
                         modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = if (isOnline) "¿Cómo llegar?" else "¿Cómo llegar? (Offline)",
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }
 
-            val details = placeDetails(place)
-            if (details.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(details) { detail ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            color = Color.White
-                        ) {
-                            Text(
-                                text = detail,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             if (isOnline && place.photos.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(place.photos) { photoUrl ->
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = "Foto de ${place.name}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .height(90.dp)
-                                .width(120.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                        )
-                    }
-                }
-            }
-
-            Button(
-                onClick = {
-                    val uri =
-                        "https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}&travelmode=bicycling".toUri()
-
-                    val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-                    mapIntent.setPackage("com.google.android.apps.maps")
-
-                    try{
-                        context.startActivity(mapIntent)
-                    }catch (e: Exception){
-                        // If maps app not work use web maps
-                        val webIntent = Intent(Intent.ACTION_VIEW, uri)
-                        context.startActivity(webIntent)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
-                shape = RoundedCornerShape(10.dp)
-            ){
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_near_me),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (isOnline) "Cómo llegar" else "Cómo llegar (Offline)",
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
+                PlacePhotos(place)
             }
         }
     }
 }
 
-/** Short facts shown as tags, depending on the kind of place; missing values are skipped. */
+/** "Fotos del lugar": swipeable photos with the next one peeking in, and page dots. */
+@Composable
+private fun PlacePhotos(place: Place) {
+    val pagerState = rememberPagerState(pageCount = { place.photos.size })
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Fotos del lugar",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        )
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(start = 20.dp, end = 48.dp),
+            pageSpacing = 12.dp
+        ) { page ->
+            AsyncImage(
+                model = place.photos[page],
+                contentDescription = "Foto ${page + 1} de ${place.name}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
+        }
+        if (place.photos.size > 1) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(place.photos.size) { index ->
+                    val isCurrent = index == pagerState.currentPage
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(
+                                if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                CircleShape
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Kind of place, plus the station's capacity, for the tag next to the name. */
+private fun typeLabel(place: Place): String = when (place.type) {
+    PlaceType.STATION -> listOfNotNull("Estación", place.capacity?.let { "Capacidad: $it" }).joinToString(" • ")
+    PlaceType.STORE -> "Tienda"
+    PlaceType.WORKSHOP -> "Agencia"
+    PlaceType.RESTROOM -> "Baño"
+    else -> "Punto"
+}
+
+/** Short facts shown as tags under the description; missing values are skipped. */
 private fun placeDetails(place: Place): List<String> = when (place.type) {
-    PlaceType.STATION -> listOfNotNull(place.capacity?.let { "Capacidad: $it" })
     PlaceType.STORE, PlaceType.WORKSHOP -> listOfNotNull(place.schedule?.let { "Horario: $it" })
     PlaceType.RESTROOM -> listOfNotNull(
         place.schedule?.let { "Horario: $it" },

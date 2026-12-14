@@ -17,10 +17,11 @@ import com.google.android.gms.maps.model.BitmapDescriptor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Row
@@ -283,20 +284,25 @@ fun MapScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomInset),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.End
             ) {
                 if (hasLocationPermission) {
-                    MapRoundButton(iconRes = icon_myLocation, description = "Mi ubicación") {
-                        centerCameraOnUser(animate = true)
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        MapRoundButton(iconRes = icon_myLocation, description = "Mi ubicación") {
+                            centerCameraOnUser(animate = true)
+                        }
                     }
+                }
+
+                // The sheet reaches the bottom edge (behind the nav island); with no place, keep that space clear
+                if (selectedPlace == null) {
+                    Spacer(modifier = Modifier.height(bottomInset))
                 }
 
                 AnimatedVisibility(
                     visible = selectedPlace != null,
-                    enter = slideInVertically(tween(CARD_IN_MILLIS)) { it } + expandVertically(tween(CARD_IN_MILLIS), expandFrom = Alignment.Top) + fadeIn(tween(CARD_IN_MILLIS)),
+                    enter = slideInVertically(tween(CARD_IN_MILLIS)) { it } + fadeIn(tween(CARD_IN_MILLIS)),
                     // Closing is instant on purpose
                     exit = ExitTransition.None
                 ) {
@@ -310,7 +316,7 @@ fun MapScreen(
                         place = place,
                         isOnline = isOnline,
                         distanceKm = distanceKm,
-                        onClose = { selectedPlace = null },
+                        bottomInset = bottomInset,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
