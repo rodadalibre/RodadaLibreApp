@@ -1,6 +1,17 @@
 package com.rodrigocarreon.rodadalibre.ui.components
 
 import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,9 +51,13 @@ import com.rodrigocarreon.rodadalibre.domain.model.Place
 
 val icon_myLocation = R.drawable.ic_mylocation;
 
+// px/s: a quick flick down closes the sheet even if it moved only a little
+private const val DISMISS_VELOCITY = 1500f
+
 /**
  * Sheet over the bottom of the map with the selected place's info, directions and photos.
  * [bottomInset] keeps its content clear of the floating nav bar drawn over it.
+ * Dragging it down far or fast enough calls [onDismiss]; otherwise it springs back.
  */
 @Composable
 fun PlaceCard(
@@ -50,9 +65,13 @@ fun PlaceCard(
     isOnline: Boolean,
     distanceKm: Float?,
     bottomInset: Dp,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ){
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val dragOffset = remember { Animatable(0f) }
+    val dismissDistance = with(LocalDensity.current) { 100.dp.toPx() }
     val subtitle = listOfNotNull(
         place.description?.takeIf { it.isNotBlank() },
         distanceKm?.let { "%.1f km".format(it) }
@@ -60,7 +79,19 @@ fun PlaceCard(
     val details = placeDetails(place)
 
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta ->
+                    // Only downwards: the sheet can't be pulled above its place
+                    scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+                },
+                onDragStopped = { velocity ->
+                    if (dragOffset.value > dismissDistance || velocity > DISMISS_VELOCITY) onDismiss()
+                    else dragOffset.animateTo(0f)
+                }
+            ),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = Color(0xFFF7F7F9),
         shadowElevation = 8.dp
@@ -69,7 +100,7 @@ fun PlaceCard(
             modifier = Modifier.padding(top = 10.dp, bottom = 16.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ){
-            // Decorative handle; tapping the map closes the sheet
+            // Drag handle: swipe the sheet down (or tap the map) to close it
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)

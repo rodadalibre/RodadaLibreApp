@@ -317,6 +317,7 @@ fun MapScreen(
                         isOnline = isOnline,
                         distanceKm = distanceKm,
                         bottomInset = bottomInset,
+                        onDismiss = { selectedPlace = null },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
