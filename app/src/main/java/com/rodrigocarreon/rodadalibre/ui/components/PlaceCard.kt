@@ -1,0 +1,317 @@
+package com.rodrigocarreon.rodadalibre.ui.components
+
+import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import coil.compose.AsyncImage
+import com.rodrigocarreon.rodadalibre.R
+import com.rodrigocarreon.rodadalibre.data.model.PlaceType
+import com.rodrigocarreon.rodadalibre.domain.model.Place
+
+val icon_myLocation = R.drawable.ic_mylocation;
+
+// px/s: a flick this fast counts as a swipe even if it moved only a little
+private const val SWIPE_VELOCITY = 1000f
+
+/**
+ * Sheet over the bottom of the map with the selected place's info, directions and photos.
+ * Three states, changed by swiping (the sheet doesn't follow the finger):
+ * initial (a third of the screen), open (all content, with photos) and closed ([onDismiss]).
+ * shortcut: no inner scroll, so the expanded sheet must fit the map; add one if content grows.
+ */
+@Composable
+fun PlaceCard(
+    place: Place,
+    isOnline: Boolean,
+    distanceKm: Float?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+){
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val swipeDistance = with(density) { 24.dp.toPx() }
+    // Initial height: a third of the screen; open: all the content, measured
+    val collapsedPx = with(density) { (LocalConfiguration.current.screenHeightDp / 3).dp.toPx() }
+    var expandedPx by remember(place) { mutableFloatStateOf(0f) }
+    val height = remember(place) { Animatable(collapsedPx) }
+    var dragTotal by remember { mutableFloatStateOf(0f) }
+    val subtitle = listOfNotNull(
+        place.description?.takeIf { it.isNotBlank() },
+        distanceKm?.let { "%.1f km".format(it) }
+    ).joinToString(" · ")
+    val details = placeDetails(place)
+
+    Surface(
+        modifier = modifier
+            .height(with(density) { height.value.toDp() })
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { delta -> dragTotal += delta },
+                onDragStarted = { dragTotal = 0f },
+                onDragStopped = { velocity ->
+                    // Positive = down
+                    val swipe = if (abs(velocity) > SWIPE_VELOCITY) velocity else dragTotal.takeIf { abs(it) > swipeDistance } ?: 0f
+                    val isOpen = height.targetValue > collapsedPx
+                    when {
+                        swipe > 0 && isOpen -> height.animateTo(collapsedPx)
+                        // Closing stays instant, like the rest of the sheet
+                        swipe > 0 -> onDismiss()
+                        swipe < 0 && !isOpen -> height.animateTo(maxOf(collapsedPx, expandedPx))
+                    }
+                }
+            ),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = Color(0xFFF7F7F9),
+        shadowElevation = 8.dp
+    ) {
+        // Laid out at full height and clipped by the sheet's current height
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .onSizeChanged { expandedPx = it.height.toFloat() }
+        ){
+            Column(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Drag handle: swipe up for photos, down (or tap the map) to close
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 36.dp, height = 4.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
+                )
+
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = place.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFE3F4EA)) {
+                            Text(
+                                text = typeLabel(place),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFF1B5E37),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = "Cerrar",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    if (subtitle.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_place),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (details.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            details.forEach { detail ->
+                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFECECF0)) {
+                                    Text(
+                                        text = detail,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            val uri =
+                                "https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}&travelmode=bicycling".toUri()
+
+                            val mapIntent = Intent(Intent.ACTION_VIEW, uri)
+                            mapIntent.setPackage("com.google.android.apps.maps")
+
+                            try{
+                                context.startActivity(mapIntent)
+                            }catch (e: Exception){
+                                // If maps app not work use web maps
+                                val webIntent = Intent(Intent.ACTION_VIEW, uri)
+                                context.startActivity(webIntent)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ){
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_directions),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = if (isOnline) "¿Cómo llegar?" else "¿Cómo llegar? (Offline)",
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            if (isOnline && place.photos.isNotEmpty()) {
+                PlacePhotos(place)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+/** "Fotos del lugar": swipeable photos with the next one peeking in, and page dots. */
+@Composable
+private fun PlacePhotos(place: Place) {
+    val listState = rememberLazyListState()
+    // The last photo never becomes the first visible one, so take it once the row hits the end
+    val currentPhoto by remember {
+        derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else place.photos.lastIndex }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Fotos del lugar",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        )
+        // Lazy row instead of a pager so the last photo ends at the same margin as the first
+        LazyRow(
+            state = listState,
+            flingBehavior = rememberSnapFlingBehavior(listState),
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(place.photos) { index, photo ->
+                AsyncImage(
+                    model = photo,
+                    contentDescription = "Foto ${index + 1} de ${place.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        // With more than one photo, the next one peeks in
+                        .fillParentMaxWidth(if (place.photos.size > 1) 0.85f else 1f)
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                )
+            }
+        }
+        if (place.photos.size > 1) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(place.photos.size) { index ->
+                    val isCurrent = index == currentPhoto
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(
+                                if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                CircleShape
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Kind of place, for the tag next to the name. */
+private fun typeLabel(place: Place): String = when (place.type) {
+    PlaceType.STATION -> "Estación"
+    PlaceType.STORE -> "Tienda"
+    PlaceType.WORKSHOP -> "Agencia"
+    PlaceType.RESTROOM -> "Baño"
+    else -> "Punto"
+}
+
+/** Short facts shown as tags under the description; missing values are skipped. */
+private fun placeDetails(place: Place): List<String> = when (place.type) {
+    PlaceType.STATION -> listOfNotNull(place.capacity?.let { "Capacidad: $it" })
+    PlaceType.STORE, PlaceType.WORKSHOP -> listOfNotNull(place.schedule?.let { "Horario: $it" })
+    PlaceType.RESTROOM -> listOfNotNull(
+        place.schedule?.let { "Horario: $it" },
+        place.cost?.let { "Costo: $$it" }
+    )
+    else -> emptyList()
+}
