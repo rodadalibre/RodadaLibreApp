@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +86,9 @@ fun MapScreen(
     viewModel: PlacesViewModel,
     modifier: Modifier = Modifier,
     // Room kept clear at the bottom for the floating nav bar drawn over the map
-    bottomInset: Dp = 0.dp
+    bottomInset: Dp = 0.dp,
+    // Owned by the caller so it can hide the nav bar in the same frame the sheet opens or closes
+    selectedPlaceState: MutableState<Place?> = remember { mutableStateOf(null) }
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope() // Camera animation
@@ -95,7 +98,7 @@ fun MapScreen(
     val places by viewModel.fileredPlaces.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
 
-    var selectedPlace by remember { mutableStateOf<Place?>(null) }
+    var selectedPlace by selectedPlaceState
     var userLatLng by remember { mutableStateOf<LatLng?>(null) }
 
     val isLoading by viewModel.isLoading.collectAsState()
@@ -295,11 +298,6 @@ fun MapScreen(
                     }
                 }
 
-                // The sheet reaches the bottom edge (behind the nav island); with no place, keep that space clear
-                if (selectedPlace == null) {
-                    Spacer(modifier = Modifier.height(bottomInset))
-                }
-
                 AnimatedVisibility(
                     visible = selectedPlace != null,
                     enter = slideInVertically(tween(CARD_IN_MILLIS)) { it } + fadeIn(tween(CARD_IN_MILLIS)),
@@ -316,10 +314,14 @@ fun MapScreen(
                         place = place,
                         isOnline = isOnline,
                         distanceKm = distanceKm,
-                        bottomInset = bottomInset,
                         onDismiss = { selectedPlace = null },
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                // Without a sheet, keep the button above the floating nav island
+                if (selectedPlace == null) {
+                    Spacer(modifier = Modifier.height(bottomInset))
                 }
             }
         }

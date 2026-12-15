@@ -16,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import com.rodrigocarreon.rodadalibre.domain.model.Place
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,7 +59,10 @@ fun AppNavigation(viewModel: PlacesViewModel){
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     // The island is only for the three main tabs; sub screens (settings, password) hide it
-    val showNavBar = currentRoute == null || MainTabs.any { it.route == currentRoute }
+    // The map's place sheet covers the nav bar, so hide the bar while a place is open
+    val selectedPlace = remember { mutableStateOf<Place?>(null) }
+    val onMap = currentRoute == null || currentRoute == BottomNavItem.Map.route
+    val showNavBar = (currentRoute == null || MainTabs.any { it.route == currentRoute }) && !(onMap && selectedPlace.value != null)
 
     Scaffold { paddingValues ->
         Box(
@@ -67,7 +72,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 .consumeWindowInsets(paddingValues)
                 .fillMaxSize()
         ) {
-            MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize(), bottomInset = NavBarSpace)
+            MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize(), bottomInset = NavBarSpace, selectedPlaceState = selectedPlace)
 
             NavHost(
                 navController = navController,
