@@ -25,8 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -239,7 +242,11 @@ fun PlaceCard(
 /** "Fotos del lugar": swipeable photos with the next one peeking in, and page dots. */
 @Composable
 private fun PlacePhotos(place: Place) {
-    val pagerState = rememberPagerState(pageCount = { place.photos.size })
+    val listState = rememberLazyListState()
+    // The last photo never becomes the first visible one, so take it once the row hits the end
+    val currentPhoto by remember {
+        derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else place.photos.lastIndex }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -248,20 +255,25 @@ private fun PlacePhotos(place: Place) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp)
         )
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(start = 20.dp, end = 48.dp),
-            pageSpacing = 12.dp
-        ) { page ->
-            AsyncImage(
-                model = place.photos[page],
-                contentDescription = "Foto ${page + 1} de ${place.name}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-                    .clip(RoundedCornerShape(14.dp))
-            )
+        // Lazy row instead of a pager so the last photo ends at the same margin as the first
+        LazyRow(
+            state = listState,
+            flingBehavior = rememberSnapFlingBehavior(listState),
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(place.photos) { index, photo ->
+                AsyncImage(
+                    model = photo,
+                    contentDescription = "Foto ${index + 1} de ${place.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        // With more than one photo, the next one peeks in
+                        .fillParentMaxWidth(if (place.photos.size > 1) 0.85f else 1f)
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                )
+            }
         }
         if (place.photos.size > 1) {
             Row(
@@ -269,7 +281,7 @@ private fun PlacePhotos(place: Place) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 repeat(place.photos.size) { index ->
-                    val isCurrent = index == pagerState.currentPage
+                    val isCurrent = index == currentPhoto
                     Box(
                         modifier = Modifier
                             .size(6.dp)
