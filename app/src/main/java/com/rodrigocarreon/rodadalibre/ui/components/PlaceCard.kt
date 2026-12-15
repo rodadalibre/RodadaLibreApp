@@ -284,9 +284,9 @@ private fun PlacePhotos(place: Place) {
     }
 }
 
-/** Kind of place, plus the station's capacity, for the tag next to the name. */
+/** Kind of place, for the tag next to the name. */
 private fun typeLabel(place: Place): String = when (place.type) {
-    PlaceType.STATION -> listOfNotNull("Estación", place.capacity?.let { "Capacidad: $it" }).joinToString(" • ")
+    PlaceType.STATION -> "Estación"
     PlaceType.STORE -> "Tienda"
     PlaceType.WORKSHOP -> "Agencia"
     PlaceType.RESTROOM -> "Baño"
@@ -295,6 +295,7 @@ private fun typeLabel(place: Place): String = when (place.type) {
 
 /** Short facts shown as tags under the description; missing values are skipped. */
 private fun placeDetails(place: Place): List<String> = when (place.type) {
+    PlaceType.STATION -> listOfNotNull(place.capacity?.let { "Capacidad: $it" })
     PlaceType.STORE, PlaceType.WORKSHOP -> listOfNotNull(place.schedule?.let { "Horario: $it" })
     PlaceType.RESTROOM -> listOfNotNull(
         place.schedule?.let { "Horario: $it" },
