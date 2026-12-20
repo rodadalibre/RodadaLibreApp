@@ -90,7 +90,9 @@ fun MapScreen(
     // Owned by the caller so it can hide the nav bar in the same frame the sheet opens or closes
     selectedPlaceState: MutableState<Place?> = remember { mutableStateOf(null) },
     // Receives the center of the map
-    onAddPlace: (LatLng) -> Unit = {}
+    onAddPlace: (LatLng) -> Unit = {},
+    // Receives the place's id
+    onEditPlace: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope() // Camera animation
@@ -332,6 +334,7 @@ fun MapScreen(
                         isOnline = isOnline,
                         distanceKm = distanceKm,
                         onDismiss = { selectedPlace = null },
+                        onSuggestChanges = { onEditPlace(place.id) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

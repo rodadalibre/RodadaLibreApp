@@ -81,6 +81,9 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 selectedPlaceState = selectedPlace,
                 onAddPlace = {
                     navController.navigate("create_place_screen/${it.latitude}/${it.longitude}") { launchSingleTop = true }
+                },
+                onEditPlace = {
+                    navController.navigate("edit_place_screen/$it") { launchSingleTop = true }
                 }
             )
 
@@ -135,6 +138,27 @@ fun AppNavigation(viewModel: PlacesViewModel){
                                 navController.popBackStack()
                                 viewModel.notifyPlaceSent(published)
                                 if (published) viewModel.loadPlaces()
+                            }
+                        )
+                    }
+                }
+
+                composable("edit_place_screen/{id}") { entry ->
+                    ScreenSurface(reserveNavBar = false) {
+                        CreatePlaceScreen(
+                            startLocation = null,
+                            placeId = entry.arguments!!.getString("id")!!.toInt(),
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onFinished = { published ->
+                                navController.popBackStack()
+                                viewModel.notifyPlaceSent(published, edited = true)
+                                if (published) {
+                                    // Its sheet would keep showing the place as it was
+                                    selectedPlace.value = null
+                                    viewModel.loadPlaces()
+                                }
                             }
                         )
                     }
