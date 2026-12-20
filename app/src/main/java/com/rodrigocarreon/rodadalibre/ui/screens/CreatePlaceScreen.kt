@@ -73,6 +73,7 @@ import com.rodrigocarreon.rodadalibre.domain.model.hasCost
 import com.rodrigocarreon.rodadalibre.domain.model.hasSchedule
 import com.rodrigocarreon.rodadalibre.domain.model.to12Hour
 import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
+import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceViewModel
@@ -121,6 +122,8 @@ fun CreatePlaceScreen(
     val role = (authState as? AuthState.Authenticated)?.user?.role
     // Their changes are applied with no review
     val isModerator = role == "admin" || role == "moderator"
+    // Only an admin can change the type of a place that exists
+    val canChangeType = !isEditing || role == "admin"
     var isChoosingLocation by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -222,6 +225,7 @@ fun CreatePlaceScreen(
                     isSending = state is CreatePlaceState.Sending || isSent,
                     error = when (result) {
                         CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviarlo."
+                        CreatePlaceResult.FORBIDDEN -> "Solo puedes editar los lugares que agregaste."
                         CreatePlaceResult.PHOTO_ERROR -> "No se pudieron subir las fotos. Inténtalo de nuevo o quítalas."
                         CreatePlaceResult.ERROR -> if (isEditing) {
                             "No se pudieron enviar los cambios. Revisa tu conexión e inténtalo de nuevo."
@@ -231,6 +235,7 @@ fun CreatePlaceScreen(
                         else -> null
                     },
                     newPhotoUri = viewModel::newPhotoUri,
+                    canChangeType = canChangeType,
                     submitLabel = when {
                         !isEditing -> "Enviar"
                         isModerator -> "Guardar cambios"
@@ -414,6 +419,7 @@ private fun DetailsStep(
     error: String?,
     newPhotoUri: () -> Uri,
     submitLabel: String,
+    canChangeType: Boolean,
     onSubmit: () -> Unit
 ) {
     Column(
@@ -430,12 +436,21 @@ private fun DetailsStep(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            CategoryFilterMenu(
-                selectedCategory = form.type.name,
-                onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
-                showAll = false,
-                verticalPadding = 4.dp
-            )
+            if (canChangeType) {
+                CategoryFilterMenu(
+                    selectedCategory = form.type.name,
+                    onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
+                    showAll = false,
+                    verticalPadding = 4.dp
+                )
+            } else {
+                Text(
+                    text = "${typeLabel(form.type)} · Solo un administrador puede cambiarla",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
         }
 
         LocationField(

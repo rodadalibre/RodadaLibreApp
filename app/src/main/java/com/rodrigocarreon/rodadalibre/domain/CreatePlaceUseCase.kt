@@ -41,6 +41,7 @@ class CreatePlaceUseCase @Inject constructor(
                 200, 201 -> CreatePlaceResult.PUBLISHED
                 202 -> CreatePlaceResult.PENDING
                 401 -> CreatePlaceResult.SESSION_EXPIRED
+                403 -> CreatePlaceResult.FORBIDDEN
                 else -> CreatePlaceResult.ERROR
             }
         } catch (e: CancellationException) {
