@@ -65,6 +65,7 @@ import com.rodrigocarreon.rodadalibre.domain.model.PlaceForm
 import com.rodrigocarreon.rodadalibre.domain.model.hasCapacity
 import com.rodrigocarreon.rodadalibre.domain.model.hasCost
 import com.rodrigocarreon.rodadalibre.domain.model.hasSchedule
+import com.rodrigocarreon.rodadalibre.domain.model.to12Hour
 import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
@@ -73,7 +74,6 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 
 // Backend limits
 private const val MAX_NAME_LENGTH = 100
-private const val MAX_SCHEDULE_LENGTH = 255
 private const val MAX_PHOTOS = 5
 
 private val CostInput = Regex("""\d{0,6}([.,]\d{0,2})?""")
@@ -343,12 +343,7 @@ private fun DetailsStep(
                     singleLine = false
                 )
                 if (form.type.hasSchedule) {
-                    LabeledField(
-                        label = "Horario (opcional)",
-                        value = form.schedule,
-                        onValueChange = { onFormChange(form.copy(schedule = it.take(MAX_SCHEDULE_LENGTH))) },
-                        placeholder = "10:00 - 21:00"
-                    )
+                    ScheduleField(form = form, onFormChange = onFormChange)
                 }
                 if (form.type.hasCapacity) {
                     LabeledField(
@@ -402,6 +397,102 @@ private fun DetailsStep(
                 Text(text = "Enviar", fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+@Composable
+private fun ScheduleField(form: PlaceForm, onFormChange: (PlaceForm) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(text = "Horario (opcional)", style = MaterialTheme.typography.labelLarge)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TimeButton(
+                label = "Abre",
+                time = form.opensAt,
+                onTimeChange = { onFormChange(form.copy(opensAt = it)) },
+                modifier = Modifier.weight(1f)
+            )
+            TimeButton(
+                label = "Cierra",
+                time = form.closesAt,
+                onTimeChange = { onFormChange(form.copy(closesAt = it)) },
+                modifier = Modifier.weight(1f)
+            )
+            if (form.opensAt.isNotEmpty() || form.closesAt.isNotEmpty()) {
+                IconButton(onClick = { onFormChange(form.copy(opensAt = "", closesAt = "")) }) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = "Quitar horario",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+        if (form.isScheduleIncomplete) {
+            Text(
+                text = if (form.opensAt.isEmpty()) "Falta la hora de apertura" else "Falta la hora de cierre",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** Shows an "HH:mm" time in 12 hours and opens a clock with am and pm to change it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeButton(
+    label: String,
+    time: String,
+    onTimeChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = { isOpen = true },
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(text = if (time.isEmpty()) "Elegir hora" else to12Hour(time))
+        }
+    }
+
+    if (isOpen) {
+        val state = rememberTimePickerState(
+            initialHour = time.substringBefore(':').toIntOrNull() ?: 9,
+            initialMinute = time.substringAfter(':').toIntOrNull() ?: 0,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { isOpen = false },
+            title = { Text(text = label) },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onTimeChange(
+                            state.hour.toString().padStart(2, '0') + ":" + state.minute.toString().padStart(2, '0')
+                        )
+                        isOpen = false
+                    }
+                ) { Text(text = "Aceptar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { isOpen = false }) { Text(text = "Cancelar") }
+            }
+        )
     }
 }
 
