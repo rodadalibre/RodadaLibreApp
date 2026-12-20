@@ -11,7 +11,9 @@ data class CreatePlaceRequest(
     @SerializedName("cost") val cost: Double?,
     @SerializedName("latitude") val latitude: Double,
     @SerializedName("longitude") val longitude: Double,
-    @SerializedName("photo_ids") val photoIds: List<Int> = emptyList()
+    @SerializedName("photo_ids") val photoIds: List<Int> = emptyList(),
+    // Only when editing: photos of the place to take out
+    @SerializedName("remove_photo_ids") val removePhotoIds: List<Int>? = null
 )
 
 // shortcut: ids follow the order of the backend's PlacesSeeder, replace them when the API accepts the type or lists its categories

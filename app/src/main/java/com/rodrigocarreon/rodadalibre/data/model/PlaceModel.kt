@@ -22,5 +22,13 @@ data class PlaceModel (
     @SerializedName("longitude")
     val longitude: Double,
     @SerializedName("photos")
-    val photos: List<String> = emptyList()
+    val photos: List<String> = emptyList(),
+    // The same photos with their ids, to remove them when editing
+    @SerializedName("photo_items")
+    val photoItems: List<PhotoItem>? = null
+)
+
+data class PhotoItem(
+    @SerializedName("id") val id: Int,
+    @SerializedName("url") val url: String
 )

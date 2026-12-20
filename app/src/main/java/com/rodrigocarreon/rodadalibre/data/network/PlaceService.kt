@@ -24,7 +24,14 @@ class PlaceService @Inject constructor(
         }
     }
 
+    /** Null when the place doesn't exist anymore or the server fails. */
+    suspend fun getPlace(id: Int): PlaceModel? = withContext(Dispatchers.IO) {
+        api.getPlace(id).takeIf { it.isSuccessful }?.body()?.data
+    }
+
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = api.createPlace(request)
+
+    suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = api.updatePlace(id, request)
 
     suspend fun uploadPhoto(jpeg: ByteArray): Response<PhotoUploadResponse> =
         api.uploadPhoto(

@@ -14,13 +14,14 @@ class CreatePlaceUseCase @Inject constructor(
     private val photoCompressor: PhotoCompressor
 ) {
     /**
-     * Uploads [photos] and then sends the place. Each uploaded photo's id is added to
-     * [uploadedIds], so calling it again after an error doesn't upload the same photo twice.
+     * Uploads [photos] and then sends the place, or its changes when [placeId] is given. Each uploaded
+     * photo's id is added to [uploadedIds], so calling it again after an error doesn't upload the same photo twice.
      */
     suspend operator fun invoke(
         request: CreatePlaceRequest,
         photos: List<String>,
-        uploadedIds: MutableMap<String, Int>
+        uploadedIds: MutableMap<String, Int>,
+        placeId: Int? = null
     ): CreatePlaceResult {
         try {
             for (photo in photos) {
@@ -32,11 +33,12 @@ class CreatePlaceUseCase @Inject constructor(
                     ?: return CreatePlaceResult.PHOTO_ERROR
             }
 
+            val withPhotos = request.copy(photoIds = photos.mapNotNull { uploadedIds[it] })
             val response = withFreshToken {
-                repository.createPlace(request.copy(photoIds = photos.mapNotNull { uploadedIds[it] }))
+                if (placeId == null) repository.createPlace(withPhotos) else repository.updatePlace(placeId, withPhotos)
             }
             return when (response.code()) {
-                201 -> CreatePlaceResult.PUBLISHED
+                200, 201 -> CreatePlaceResult.PUBLISHED
                 202 -> CreatePlaceResult.PENDING
                 401 -> CreatePlaceResult.SESSION_EXPIRED
                 else -> CreatePlaceResult.ERROR
