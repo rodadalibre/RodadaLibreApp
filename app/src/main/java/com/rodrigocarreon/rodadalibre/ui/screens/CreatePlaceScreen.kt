@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,11 +29,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +78,7 @@ private const val MAX_PHOTOS = 5
 
 private val CostInput = Regex("""\d{0,6}([.,]\d{0,2})?""")
 
-/** Proposes a new place: log in if needed, choose the location on a map and fill in the details. */
+/** Proposes a new place: log in if needed, then one form with the details and the location, adjusted on its own map. */
 @Composable
 fun CreatePlaceScreen(
     startLocation: LatLng,
@@ -86,8 +93,10 @@ fun CreatePlaceScreen(
     val result = (state as? CreatePlaceState.Finished)?.result
 
     // Kept here, above the login, so an expired session doesn't lose what the user typed
-    var form by rememberSaveable { mutableStateOf(PlaceForm()) }
-    var isChoosingLocation by rememberSaveable { mutableStateOf(true) }
+    var form by rememberSaveable {
+        mutableStateOf(PlaceForm(latitude = startLocation.latitude, longitude = startLocation.longitude))
+    }
+    var isChoosingLocation by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (authState is AuthState.Loading) sessionViewModel.checkSession()
@@ -104,8 +113,8 @@ fun CreatePlaceScreen(
         return
     }
 
-    val isEditingDetails = authState is AuthState.Authenticated && !isChoosingLocation
-    BackHandler(enabled = isEditingDetails) { isChoosingLocation = true }
+    val showLocationStep = authState is AuthState.Authenticated && isChoosingLocation
+    BackHandler(enabled = showLocationStep) { isChoosingLocation = false }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
         Row(
@@ -115,7 +124,7 @@ fun CreatePlaceScreen(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { if (isEditingDetails) isChoosingLocation = true else onNavigateBack() }) {
+            IconButton(onClick = { if (showLocationStep) isChoosingLocation = false else onNavigateBack() }) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_arrow_back),
                     contentDescription = "Regresar"
@@ -137,7 +146,7 @@ fun CreatePlaceScreen(
                     AuthScreen(onAuthenticated = { sessionViewModel.checkSession() })
 
                 isChoosingLocation -> LocationStep(
-                    start = form.latitude?.let { LatLng(it, form.longitude!!) } ?: startLocation,
+                    start = LatLng(form.latitude!!, form.longitude!!),
                     onConfirm = {
                         form = form.copy(latitude = it.latitude, longitude = it.longitude)
                         isChoosingLocation = false
@@ -147,6 +156,7 @@ fun CreatePlaceScreen(
                 else -> DetailsStep(
                     form = form,
                     onFormChange = { form = it },
+                    onAdjustLocation = { isChoosingLocation = true },
                     isSending = state is CreatePlaceState.Sending,
                     error = when (result) {
                         CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviar el lugar."
@@ -192,13 +202,7 @@ private fun LocationStep(start: LatLng, onConfirm: (LatLng) -> Unit) {
                     zoomControlsEnabled = false
                 )
             )
-            Icon(
-                painter = painterResource(id = R.drawable.ic_place),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                // Puts the tip of the pin, not its middle, on the center of the map
-                modifier = Modifier.offset(y = (-20).dp).size(48.dp)
-            )
+            CenterPin()
         }
         Surface(color = Color.White) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -211,17 +215,83 @@ private fun LocationStep(start: LatLng, onConfirm: (LatLng) -> Unit) {
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(text = "Continuar", fontWeight = FontWeight.Bold)
+                    Text(text = "Confirmar ubicación", fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
 }
 
+/** Still map with the chosen point. It doesn't pan, because that would fight with scrolling the form. */
+@Composable
+private fun LocationField(location: LatLng, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(location, 16f)
+    }
+    val properties = remember {
+        MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style))
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    // The button below does the same for screen readers
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center
+            ) {
+                GoogleMap(
+                    modifier = Modifier.fillMaxSize(),
+                    cameraPositionState = cameraPositionState,
+                    properties = properties,
+                    uiSettings = MapUiSettings(
+                        compassEnabled = false,
+                        indoorLevelPickerEnabled = false,
+                        mapToolbarEnabled = false,
+                        myLocationButtonEnabled = false,
+                        zoomControlsEnabled = false
+                    )
+                )
+                CenterPin()
+                // On top of the map, so it never gets the gestures
+                Box(modifier = Modifier.matchParentSize().clickable(onClick = onClick))
+            }
+            OutlinedButton(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(text = "Ajustar ubicación", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Pin whose tip, not its middle, is on the center of the map. */
+@Composable
+private fun CenterPin() {
+    Icon(
+        painter = painterResource(id = R.drawable.ic_place),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.offset(y = (-20).dp).size(48.dp)
+    )
+}
+
 @Composable
 private fun DetailsStep(
     form: PlaceForm,
     onFormChange: (PlaceForm) -> Unit,
+    onAdjustLocation: () -> Unit,
     isSending: Boolean,
     error: String?,
     onSubmit: () -> Unit
@@ -234,6 +304,11 @@ private fun DetailsStep(
             .padding(vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        LocationField(
+            location = LatLng(form.latitude!!, form.longitude!!),
+            onClick = onAdjustLocation
+        )
+
         Column {
             Text(
                 text = "Categoría",
@@ -331,6 +406,7 @@ private fun DetailsStep(
 
 @Composable
 private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> Unit) {
+    val dashColor = MaterialTheme.colorScheme.outline
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
     ) { uris ->
@@ -373,21 +449,34 @@ private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> 
             }
             if (photos.size < MAX_PHOTOS) {
                 item {
-                    Surface(
-                        onClick = {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        modifier = Modifier.size(96.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    Column(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = dashColor,
+                                    cornerRadius = CornerRadius(12.dp.toPx()),
+                                    style = Stroke(
+                                        // Half of it is clipped at the edge
+                                        width = 2.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                                    )
+                                )
+                            }
+                            .clickable(role = Role.Button) {
+                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_add),
-                            contentDescription = "Agregar fotos",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(32.dp)
+                            painter = painterResource(id = R.drawable.ic_camera),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(text = "+ Agregar foto", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
