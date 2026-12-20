@@ -42,6 +42,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -70,6 +72,7 @@ import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceViewModel
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.CurrentLocationState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 
 // Backend limits
@@ -91,6 +94,10 @@ fun CreatePlaceScreen(
     val authState by sessionViewModel.authState.collectAsState()
     val state by viewModel.state.collectAsState()
     val result = (state as? CreatePlaceState.Finished)?.result
+    val locationState by viewModel.locationState.collectAsState()
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { viewModel.findCurrentLocation() }
 
     // Kept here, above the login, so an expired session doesn't lose what the user typed
     var form by rememberSaveable {
@@ -100,6 +107,12 @@ fun CreatePlaceScreen(
 
     LaunchedEffect(Unit) {
         if (authState is AuthState.Loading) sessionViewModel.checkSession()
+    }
+    LaunchedEffect(locationState) {
+        (locationState as? CurrentLocationState.Found)?.let {
+            form = form.copy(latitude = it.latitude, longitude = it.longitude)
+            viewModel.clearLocationState()
+        }
     }
     LaunchedEffect(result) {
         // Shows the login
@@ -156,7 +169,23 @@ fun CreatePlaceScreen(
                 else -> DetailsStep(
                     form = form,
                     onFormChange = { form = it },
-                    onAdjustLocation = { isChoosingLocation = true },
+                    locationState = locationState,
+                    onUseCurrentLocation = {
+                        if (viewModel.hasLocationPermission()) {
+                            viewModel.findCurrentLocation()
+                        } else {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+                    },
+                    onAdjustLocation = {
+                        viewModel.clearLocationState()
+                        isChoosingLocation = true
+                    },
                     isSending = state is CreatePlaceState.Sending,
                     error = when (result) {
                         CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviar el lugar."
@@ -224,13 +253,21 @@ private fun LocationStep(start: LatLng, onConfirm: (LatLng) -> Unit) {
 
 /** Still map with the chosen point. It doesn't pan, because that would fight with scrolling the form. */
 @Composable
-private fun LocationField(location: LatLng, onClick: () -> Unit) {
+private fun LocationField(
+    location: LatLng,
+    state: CurrentLocationState,
+    onUseCurrentLocation: () -> Unit,
+    onOpenMap: () -> Unit
+) {
     val context = LocalContext.current
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(location, 16f)
     }
     val properties = remember {
         MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style))
+    }
+    LaunchedEffect(location) {
+        cameraPositionState.position = CameraPosition.fromLatLngZoom(location, 16f)
     }
 
     Surface(
@@ -245,8 +282,12 @@ private fun LocationField(location: LatLng, onClick: () -> Unit) {
                     .fillMaxWidth()
                     .height(150.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    // The button below does the same for screen readers
-                    .clearAndSetSemantics {},
+                    // One button for screen readers, instead of the map's own content
+                    .clearAndSetSemantics {
+                        contentDescription = "Abrir el mapa para ajustar la ubicación exacta"
+                        role = Role.Button
+                        onClick { onOpenMap(); true }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 GoogleMap(
@@ -263,14 +304,46 @@ private fun LocationField(location: LatLng, onClick: () -> Unit) {
                 )
                 CenterPin()
                 // On top of the map, so it never gets the gestures
-                Box(modifier = Modifier.matchParentSize().clickable(onClick = onClick))
+                Box(modifier = Modifier.matchParentSize().clickable(onClick = onOpenMap))
             }
+            Text(
+                text = "Toca el mapa para abrirlo y ajustar la ubicación exacta",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             OutlinedButton(
-                onClick = onClick,
+                onClick = onUseCurrentLocation,
+                enabled = state !is CurrentLocationState.Locating,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(text = "Ajustar ubicación", fontWeight = FontWeight.Bold)
+                if (state is CurrentLocationState.Locating) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_mylocation),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (state is CurrentLocationState.Locating) "Buscando tu ubicación…" else "Usar ubicación actual",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            val error = when (state) {
+                CurrentLocationState.NoPermission -> "Permite el acceso a tu ubicación en los ajustes o elige el punto en el mapa."
+                CurrentLocationState.NotFound -> "No se pudo obtener tu ubicación. Activa el GPS o elige el punto en el mapa."
+                else -> null
+            }
+            if (error != null) {
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
             }
         }
     }
@@ -291,6 +364,8 @@ private fun CenterPin() {
 private fun DetailsStep(
     form: PlaceForm,
     onFormChange: (PlaceForm) -> Unit,
+    locationState: CurrentLocationState,
+    onUseCurrentLocation: () -> Unit,
     onAdjustLocation: () -> Unit,
     isSending: Boolean,
     error: String?,
@@ -320,7 +395,9 @@ private fun DetailsStep(
 
         LocationField(
             location = LatLng(form.latitude!!, form.longitude!!),
-            onClick = onAdjustLocation
+            state = locationState,
+            onUseCurrentLocation = onUseCurrentLocation,
+            onOpenMap = onAdjustLocation
         )
 
         Surface(

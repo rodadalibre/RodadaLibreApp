@@ -28,9 +28,7 @@ class LocationProvider @Inject constructor(
     /** Returns (latitude, longitude) of the user, or Aguascalientes centro as fallback. */
     @SuppressLint("MissingPermission")
     suspend fun getLocation(): Pair<Double, Double> {
-        val granted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-        if (!granted) return defaultLocation
+        if (!hasPermission()) return defaultLocation
 
         val client = LocationServices.getFusedLocationProviderClient(context)
         // Bounded so the splash screen never waits on a slow GPS fix
@@ -41,6 +39,22 @@ class LocationProvider @Inject constructor(
 
         return location?.let { it.latitude to it.longitude } ?: defaultLocation
     }
+
+    /** A fresh, precise (latitude, longitude) of the user, or null if there is none: never an old one or the fallback. */
+    @SuppressLint("MissingPermission")
+    suspend fun getExactLocation(): Pair<Double, Double>? {
+        if (!hasPermission()) return null
+
+        return withTimeoutOrNull(15_000) {
+            LocationServices.getFusedLocationProviderClient(context)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .awaitOrNull()
+        }?.let { it.latitude to it.longitude }
+    }
+
+    fun hasPermission(): Boolean =
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     private suspend fun <T> Task<T>.awaitOrNull(): T? = suspendCancellableCoroutine { cont ->
         addOnSuccessListener { cont.resume(it) }
