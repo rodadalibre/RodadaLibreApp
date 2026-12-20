@@ -234,12 +234,12 @@ private fun LocationField(location: LatLng, onClick: () -> Unit) {
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -301,34 +301,35 @@ private fun DetailsStep(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Column {
+            Text(
+                text = "Categoría",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            CategoryFilterMenu(
+                selectedCategory = form.type.name,
+                onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
+                showAll = false,
+                verticalPadding = 4.dp
+            )
+        }
+
         LocationField(
             location = LatLng(form.latitude!!, form.longitude!!),
             onClick = onAdjustLocation
         )
 
-        Column {
-            Text(
-                text = "Categoría",
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
-            CategoryFilterMenu(
-                selectedCategory = form.type?.name.orEmpty(),
-                onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
-                showAll = false
-            )
-        }
-
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LabeledField(
                     label = "Nombre",
                     value = form.name,
@@ -341,7 +342,7 @@ private fun DetailsStep(
                     placeholder = "Referencias para encontrarlo",
                     singleLine = false
                 )
-                if (form.type?.hasSchedule == true) {
+                if (form.type.hasSchedule) {
                     LabeledField(
                         label = "Horario (opcional)",
                         value = form.schedule,
@@ -349,7 +350,7 @@ private fun DetailsStep(
                         placeholder = "10:00 - 21:00"
                     )
                 }
-                if (form.type?.hasCapacity == true) {
+                if (form.type.hasCapacity) {
                     LabeledField(
                         label = "Capacidad de bicicletas (opcional)",
                         value = form.capacity,
@@ -359,7 +360,7 @@ private fun DetailsStep(
                         keyboardType = KeyboardType.Number
                     )
                 }
-                if (form.type?.hasCost == true) {
+                if (form.type.hasCost) {
                     LabeledField(
                         label = "Costo en pesos (opcional)",
                         value = form.cost,
@@ -381,7 +382,7 @@ private fun DetailsStep(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
@@ -391,7 +392,7 @@ private fun DetailsStep(
             enabled = form.toRequest() != null && !isSending,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .height(52.dp),
             shape = RoundedCornerShape(12.dp)
         ) {
@@ -413,14 +414,14 @@ private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> 
         onPhotosChange((photos + uris.map { it.toString() }).distinct().take(MAX_PHOTOS))
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "Fotos (${photos.size}/$MAX_PHOTOS, opcional)",
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 20.dp)
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(photos, key = { it }) { photo ->
@@ -493,7 +494,7 @@ private fun LabeledField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = label, style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
             value = value,

@@ -11,7 +11,7 @@ val PlaceType.hasCost get() = this == PlaceType.RESTROOM
 
 /** What the user has typed so far. Serializable so the screen can save it across process death. */
 data class PlaceForm(
-    val type: PlaceType? = null,
+    val type: PlaceType = PlaceType.STATION,
     val name: String = "",
     val description: String = "",
     val schedule: String = "",
@@ -23,7 +23,6 @@ data class PlaceForm(
 ) : Serializable {
     /** Null while a required field is missing. Fields of another type, typed before changing it, are left out. */
     fun toRequest(): CreatePlaceRequest? {
-        val type = type ?: return null
         return CreatePlaceRequest(
             categoryId = type.categoryId ?: return null,
             name = name.trim().ifEmpty { return null },

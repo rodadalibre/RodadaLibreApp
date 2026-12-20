@@ -22,7 +22,6 @@ class PlaceFormTest {
     @Test
     fun requiredFieldsMustBePresent() {
         assertNotNull(form.toRequest())
-        assertNull(form.copy(type = null).toRequest())
         assertNull(form.copy(name = "  ").toRequest())
         assertNull(form.copy(latitude = null).toRequest())
     }

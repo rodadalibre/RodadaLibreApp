@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rodrigocarreon.rodadalibre.R
 
@@ -35,7 +36,8 @@ fun CategoryFilterMenu(
     selectedCategory: String,
     onCategorySelected: (String) -> Unit,
     // False to choose one category instead of filtering
-    showAll: Boolean = true
+    showAll: Boolean = true,
+    verticalPadding: Dp = 12.dp
 ){
     val categories = listOf(
         CategoryItem("all", "Todos", icon_map),
@@ -46,7 +48,7 @@ fun CategoryFilterMenu(
     )
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(if (showAll) categories else categories.drop(1)){ category ->
