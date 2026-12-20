@@ -4,10 +4,13 @@ import android.location.Location
 import com.rodrigocarreon.rodadalibre.core.LocationProvider
 import com.rodrigocarreon.rodadalibre.data.database.dao.PlaceDao
 import com.rodrigocarreon.rodadalibre.data.database.entities.PlaceEntity
+import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import com.rodrigocarreon.rodadalibre.data.network.PlaceService
 import com.rodrigocarreon.rodadalibre.domain.model.Place
 import com.rodrigocarreon.rodadalibre.domain.model.toDomain
+import retrofit2.Response
 import javax.inject.Inject
 
 class PlaceRepository @Inject constructor(
@@ -17,6 +20,11 @@ class PlaceRepository @Inject constructor(
     suspend fun getAllPlacesFromApi(lat: Double, lng: Double): List<PlaceModel>{
         return service.getPlaces(lat, lng)
     }
+
+    suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = service.createPlace(request)
+
+    suspend fun uploadPhoto(jpeg: ByteArray): Response<PhotoUploadResponse> = service.uploadPhoto(jpeg)
+
     /** Cached places within the sync radius of (lat, lng); other cities stay stored but hidden. */
     suspend fun getPlacesNear(lat: Double, lng: Double): List<Place>{
         return entitiesNear(lat, lng).map{ it.toDomain() }

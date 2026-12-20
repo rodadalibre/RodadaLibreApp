@@ -1,0 +1,459 @@
+package com.rodrigocarreon.rodadalibre.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.rodrigocarreon.rodadalibre.R
+import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceResult
+import com.rodrigocarreon.rodadalibre.data.model.PlaceType
+import com.rodrigocarreon.rodadalibre.domain.model.PlaceForm
+import com.rodrigocarreon.rodadalibre.domain.model.hasCapacity
+import com.rodrigocarreon.rodadalibre.domain.model.hasCost
+import com.rodrigocarreon.rodadalibre.domain.model.hasSchedule
+import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceViewModel
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
+
+// Backend limits
+private const val MAX_NAME_LENGTH = 100
+private const val MAX_SCHEDULE_LENGTH = 255
+private const val MAX_PHOTOS = 5
+
+private val CostInput = Regex("""\d{0,6}([.,]\d{0,2})?""")
+
+/** Proposes a new place: log in if needed, choose the location on a map and fill in the details. */
+@Composable
+fun CreatePlaceScreen(
+    startLocation: LatLng,
+    onNavigateBack: () -> Unit,
+    // published: the place is already visible, with no review
+    onFinished: (published: Boolean) -> Unit,
+    viewModel: CreatePlaceViewModel = hiltViewModel(),
+    sessionViewModel: ProfileViewModel = hiltViewModel()
+) {
+    val authState by sessionViewModel.authState.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val result = (state as? CreatePlaceState.Finished)?.result
+
+    // Kept here, above the login, so an expired session doesn't lose what the user typed
+    var form by rememberSaveable { mutableStateOf(PlaceForm()) }
+    var isChoosingLocation by rememberSaveable { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        if (authState is AuthState.Loading) sessionViewModel.checkSession()
+    }
+    LaunchedEffect(result) {
+        // Shows the login
+        if (result == CreatePlaceResult.SESSION_EXPIRED) sessionViewModel.checkSession()
+    }
+
+    if (result == CreatePlaceResult.PUBLISHED || result == CreatePlaceResult.PENDING) {
+        val published = result == CreatePlaceResult.PUBLISHED
+        BackHandler { onFinished(published) }
+        PlaceSentContent(published = published, onClose = { onFinished(published) })
+        return
+    }
+
+    val isEditingDetails = authState is AuthState.Authenticated && !isChoosingLocation
+    BackHandler(enabled = isEditingDetails) { isChoosingLocation = true }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { if (isEditingDetails) isChoosingLocation = true else onNavigateBack() }) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_arrow_back),
+                    contentDescription = "Regresar"
+                )
+            }
+            Text(
+                text = "Agregar lugar",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            when {
+                authState is AuthState.Loading -> CircularProgressIndicator()
+
+                authState is AuthState.Unauthenticated ->
+                    AuthScreen(onAuthenticated = { sessionViewModel.checkSession() })
+
+                isChoosingLocation -> LocationStep(
+                    start = form.latitude?.let { LatLng(it, form.longitude!!) } ?: startLocation,
+                    onConfirm = {
+                        form = form.copy(latitude = it.latitude, longitude = it.longitude)
+                        isChoosingLocation = false
+                    }
+                )
+
+                else -> DetailsStep(
+                    form = form,
+                    onFormChange = { form = it },
+                    isSending = state is CreatePlaceState.Sending,
+                    error = when (result) {
+                        CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviar el lugar."
+                        CreatePlaceResult.PHOTO_ERROR -> "No se pudieron subir las fotos. Inténtalo de nuevo o quítalas."
+                        CreatePlaceResult.ERROR -> "No se pudo enviar el lugar. Revisa tu conexión e inténtalo de nuevo."
+                        else -> null
+                    },
+                    onSubmit = { viewModel.submit(form) }
+                )
+            }
+        }
+    }
+}
+
+/** The pin stays at the center and the user moves the map under it. */
+@Composable
+private fun LocationStep(start: LatLng, onConfirm: (LatLng) -> Unit) {
+    val context = LocalContext.current
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(start, 17f)
+    }
+    val hasLocationPermission = remember {
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+    }
+    val properties = remember {
+        MapProperties(
+            isMyLocationEnabled = hasLocationPermission,
+            mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style)
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                properties = properties,
+                uiSettings = MapUiSettings(
+                    compassEnabled = false,
+                    indoorLevelPickerEnabled = false,
+                    mapToolbarEnabled = false,
+                    zoomControlsEnabled = false
+                )
+            )
+            Icon(
+                painter = painterResource(id = R.drawable.ic_place),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                // Puts the tip of the pin, not its middle, on the center of the map
+                modifier = Modifier.offset(y = (-20).dp).size(48.dp)
+            )
+        }
+        Surface(color = Color.White) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = "Mueve el mapa hasta que el pin quede sobre el lugar",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Button(
+                    onClick = { onConfirm(cameraPositionState.position.target) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(text = "Continuar", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailsStep(
+    form: PlaceForm,
+    onFormChange: (PlaceForm) -> Unit,
+    isSending: Boolean,
+    error: String?,
+    onSubmit: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Column {
+            Text(
+                text = "Categoría",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            CategoryFilterMenu(
+                selectedCategory = form.type?.name.orEmpty(),
+                onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
+                showAll = false
+            )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LabeledField(
+                    label = "Nombre",
+                    value = form.name,
+                    onValueChange = { onFormChange(form.copy(name = it.take(MAX_NAME_LENGTH))) }
+                )
+                LabeledField(
+                    label = "Descripción (opcional)",
+                    value = form.description,
+                    onValueChange = { onFormChange(form.copy(description = it)) },
+                    placeholder = "Referencias para encontrarlo",
+                    singleLine = false
+                )
+                if (form.type?.hasSchedule == true) {
+                    LabeledField(
+                        label = "Horario (opcional)",
+                        value = form.schedule,
+                        onValueChange = { onFormChange(form.copy(schedule = it.take(MAX_SCHEDULE_LENGTH))) },
+                        placeholder = "10:00 - 21:00"
+                    )
+                }
+                if (form.type?.hasCapacity == true) {
+                    LabeledField(
+                        label = "Capacidad de bicicletas (opcional)",
+                        value = form.capacity,
+                        onValueChange = { value ->
+                            onFormChange(form.copy(capacity = value.filter { it in '0'..'9' }.take(4)))
+                        },
+                        keyboardType = KeyboardType.Number
+                    )
+                }
+                if (form.type?.hasCost == true) {
+                    LabeledField(
+                        label = "Costo en pesos (opcional)",
+                        value = form.cost,
+                        onValueChange = { if (CostInput.matches(it)) onFormChange(form.copy(cost = it)) },
+                        keyboardType = KeyboardType.Decimal
+                    )
+                }
+            }
+        }
+
+        PhotosField(
+            photos = form.photos,
+            onPhotosChange = { onFormChange(form.copy(photos = it)) }
+        )
+
+        if (error != null && !isSending) {
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+
+        Button(
+            onClick = onSubmit,
+            enabled = form.toRequest() != null && !isSending,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            if (isSending) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            } else {
+                Text(text = "Enviar", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> Unit) {
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
+    ) { uris ->
+        onPhotosChange((photos + uris.map { it.toString() }).distinct().take(MAX_PHOTOS))
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Fotos (${photos.size}/$MAX_PHOTOS, opcional)",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(photos, key = { it }) { photo ->
+                Box {
+                    AsyncImage(
+                        model = photo,
+                        contentDescription = "Foto del lugar",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                    IconButton(
+                        onClick = { onPhotosChange(photos - photo) },
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_close),
+                            contentDescription = "Quitar foto",
+                            tint = Color.White,
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                                .padding(4.dp)
+                                .size(16.dp)
+                        )
+                    }
+                }
+            }
+            if (photos.size < MAX_PHOTOS) {
+                item {
+                    Surface(
+                        onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        modifier = Modifier.size(96.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_add),
+                            contentDescription = "Agregar fotos",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(32.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabeledField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            placeholder = placeholder?.let { { Text(text = it) } },
+            singleLine = singleLine,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                keyboardType = keyboardType
+            ),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+            )
+        )
+    }
+}
+
+@Composable
+private fun PlaceSentContent(published: Boolean, onClose: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            painter = painterResource(id = R.drawable.ic_check),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(72.dp)
+        )
+        Text(
+            text = if (published) "Lugar publicado" else "¡Gracias por contribuir!",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = if (published) "Ya está disponible en el mapa." else "Revisaremos el lugar antes de publicarlo en el mapa.",
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+        Button(
+            onClick = onClose,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(text = "Volver al mapa", fontWeight = FontWeight.Bold)
+        }
+    }
+}

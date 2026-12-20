@@ -33,7 +33,9 @@ data class CategoryItem(val id: String, val title: String, val icon: Int)
 @Composable
 fun CategoryFilterMenu(
     selectedCategory: String,
-    onCategorySelected: (String) -> Unit
+    onCategorySelected: (String) -> Unit,
+    // False to choose one category instead of filtering
+    showAll: Boolean = true
 ){
     val categories = listOf(
         CategoryItem("all", "Todos", icon_map),
@@ -47,12 +49,14 @@ fun CategoryFilterMenu(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(categories){ category ->
+        items(if (showAll) categories else categories.drop(1)){ category ->
             val isSelected = selectedCategory == category.id
             val mainColor = MaterialTheme.colorScheme.primary
             val contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
 
             Surface(
+                // Tells screen readers which one is chosen
+                selected = isSelected,
                 onClick = { onCategorySelected(category.id) },
                 shape = RoundedCornerShape(10.dp),
                 color = if (isSelected) mainColor else Color.White,

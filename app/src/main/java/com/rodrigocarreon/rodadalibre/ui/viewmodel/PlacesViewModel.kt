@@ -157,6 +157,10 @@ class PlacesViewModel @Inject constructor(
         _selectedCategory.value = category
     }
 
+    fun notifyOfflineAddPlace() {
+        _networkMessage.value = StatusMessage("Sin conexión", "Conéctate a internet para agregar un lugar.", isOffline = true)
+    }
+
     fun clearNetworkMessage() {
         _networkMessage.value = null
     }

@@ -28,7 +28,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.google.android.gms.maps.model.LatLng
 import com.rodrigocarreon.rodadalibre.ui.screens.ChangePasswordScreen
+import com.rodrigocarreon.rodadalibre.ui.screens.CreatePlaceScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -72,7 +74,15 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 .consumeWindowInsets(paddingValues)
                 .fillMaxSize()
         ) {
-            MapScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize(), bottomInset = NavBarSpace, selectedPlaceState = selectedPlace)
+            MapScreen(
+                viewModel = viewModel,
+                modifier = Modifier.fillMaxSize(),
+                bottomInset = NavBarSpace,
+                selectedPlaceState = selectedPlace,
+                onAddPlace = {
+                    navController.navigate("create_place_screen/${it.latitude}/${it.longitude}") { launchSingleTop = true }
+                }
+            )
 
             NavHost(
                 navController = navController,
@@ -106,6 +116,24 @@ fun AppNavigation(viewModel: PlacesViewModel){
                         ProfileScreen(
                             onNavigateToProfileSettings = {
                                 navController.navigate("profile_settings_screen")
+                            }
+                        )
+                    }
+                }
+
+                composable("create_place_screen/{lat}/{lng}") { entry ->
+                    ScreenSurface(reserveNavBar = false) {
+                        CreatePlaceScreen(
+                            startLocation = LatLng(
+                                entry.arguments!!.getString("lat")!!.toDouble(),
+                                entry.arguments!!.getString("lng")!!.toDouble()
+                            ),
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onFinished = { published ->
+                                navController.popBackStack()
+                                if (published) viewModel.loadPlaces()
                             }
                         )
                     }

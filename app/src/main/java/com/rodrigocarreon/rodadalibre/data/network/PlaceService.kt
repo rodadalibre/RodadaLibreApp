@@ -1,9 +1,15 @@
 package com.rodrigocarreon.rodadalibre.data.network
 
+import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+import retrofit2.Response
 import javax.inject.Inject
 
 class PlaceService @Inject constructor(
@@ -17,4 +23,11 @@ class PlaceService @Inject constructor(
             response.body()?.data ?: emptyList()
         }
     }
+
+    suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = api.createPlace(request)
+
+    suspend fun uploadPhoto(jpeg: ByteArray): Response<PhotoUploadResponse> =
+        api.uploadPhoto(
+            MultipartBody.Part.createFormData("images[]", "photo.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+        )
 }
