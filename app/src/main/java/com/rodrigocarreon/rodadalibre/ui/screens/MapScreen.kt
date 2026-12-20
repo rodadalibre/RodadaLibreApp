@@ -92,7 +92,8 @@ fun MapScreen(
     // Receives the center of the map
     onAddPlace: (LatLng) -> Unit = {},
     // Receives the place's id
-    onEditPlace: (Int) -> Unit = {}
+    onEditPlace: (Int) -> Unit = {},
+    canEdit: (Place) -> Boolean = { false }
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope() // Camera animation
@@ -334,7 +335,7 @@ fun MapScreen(
                         isOnline = isOnline,
                         distanceKm = distanceKm,
                         onDismiss = { selectedPlace = null },
-                        onSuggestChanges = { onEditPlace(place.id) },
+                        onSuggestChanges = if (canEdit(place)) ({ onEditPlace(place.id) }) else null,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
