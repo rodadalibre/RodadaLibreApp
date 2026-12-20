@@ -30,7 +30,8 @@ fun StatusPill(
     modifier: Modifier = Modifier,
     description: String? = null,
     showSpinner: Boolean = false,
-    iconRes: Int? = null
+    iconRes: Int? = null,
+    iconTint: Color = Color(0xFFF9A825)
 ) {
     // Sizes are the original pill (16/8 dp padding, 16 dp spinner, bodySmall 12 sp) scaled x1.2
     // Live region so TalkBack announces it, like the Snackbar it replaces
@@ -48,7 +49,7 @@ fun StatusPill(
                 Icon(
                     painter = painterResource(id = iconRes),
                     contentDescription = null,
-                    tint = Color(0xFFF9A825),
+                    tint = iconTint,
                     modifier = Modifier.size(19.dp)
                 )
             }

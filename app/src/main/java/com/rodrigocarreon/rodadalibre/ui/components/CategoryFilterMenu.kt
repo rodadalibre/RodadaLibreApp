@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rodrigocarreon.rodadalibre.R
 
@@ -33,7 +34,10 @@ data class CategoryItem(val id: String, val title: String, val icon: Int)
 @Composable
 fun CategoryFilterMenu(
     selectedCategory: String,
-    onCategorySelected: (String) -> Unit
+    onCategorySelected: (String) -> Unit,
+    // False to choose one category instead of filtering
+    showAll: Boolean = true,
+    verticalPadding: Dp = 12.dp
 ){
     val categories = listOf(
         CategoryItem("all", "Todos", icon_map),
@@ -44,15 +48,17 @@ fun CategoryFilterMenu(
     )
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(categories){ category ->
+        items(if (showAll) categories else categories.drop(1)){ category ->
             val isSelected = selectedCategory == category.id
             val mainColor = MaterialTheme.colorScheme.primary
             val contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
 
             Surface(
+                // Tells screen readers which one is chosen
+                selected = isSelected,
                 onClick = { onCategorySelected(category.id) },
                 shape = RoundedCornerShape(10.dp),
                 color = if (isSelected) mainColor else Color.White,

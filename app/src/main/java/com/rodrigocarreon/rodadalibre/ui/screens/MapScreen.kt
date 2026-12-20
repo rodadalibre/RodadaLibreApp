@@ -88,7 +88,9 @@ fun MapScreen(
     // Room kept clear at the bottom for the floating nav bar drawn over the map
     bottomInset: Dp = 0.dp,
     // Owned by the caller so it can hide the nav bar in the same frame the sheet opens or closes
-    selectedPlaceState: MutableState<Place?> = remember { mutableStateOf(null) }
+    selectedPlaceState: MutableState<Place?> = remember { mutableStateOf(null) },
+    // Receives the center of the map
+    onAddPlace: (LatLng) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope() // Camera animation
@@ -277,7 +279,12 @@ fun MapScreen(
                 StatusPill(
                     title = message.title,
                     description = message.description,
-                    iconRes = if (message.isOffline) R.drawable.ic_wifi_off else R.drawable.ic_warning,
+                    iconRes = when {
+                        message.isOffline -> R.drawable.ic_wifi_off
+                        message.isSuccess -> R.drawable.ic_check
+                        else -> R.drawable.ic_warning
+                    },
+                    iconTint = if (message.isSuccess) Color(0xFF2E9E5B) else Color(0xFFF9A825),
                     modifier = pillModifier
                 )
             } else if (showNoAreaPlaces) {
@@ -294,6 +301,16 @@ fun MapScreen(
                     Box(modifier = Modifier.padding(16.dp)) {
                         MapRoundButton(iconRes = icon_myLocation, description = "Mi ubicación") {
                             centerCameraOnUser(animate = true)
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    MapRoundButton(iconRes = R.drawable.ic_add, description = "Agregar lugar") {
+                        if (viewModel.isInternetAvailable()) {
+                            onAddPlace(cameraPositionState.position.target)
+                        } else {
+                            viewModel.notifyOfflineAddPlace()
                         }
                     }
                 }
@@ -319,7 +336,7 @@ fun MapScreen(
                     )
                 }
 
-                // Without a sheet, keep the button above the floating nav island
+                // Without a sheet, keep the buttons above the floating nav island
                 if (selectedPlace == null) {
                     Spacer(modifier = Modifier.height(bottomInset))
                 }

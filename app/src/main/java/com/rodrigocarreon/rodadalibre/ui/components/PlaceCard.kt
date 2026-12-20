@@ -54,6 +54,7 @@ import coil.compose.AsyncImage
 import com.rodrigocarreon.rodadalibre.R
 import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.domain.model.Place
+import com.rodrigocarreon.rodadalibre.domain.model.scheduleTo12Hour
 
 val icon_myLocation = R.drawable.ic_mylocation;
 
@@ -308,9 +309,9 @@ private fun typeLabel(place: Place): String = when (place.type) {
 /** Short facts shown as tags under the description; missing values are skipped. */
 private fun placeDetails(place: Place): List<String> = when (place.type) {
     PlaceType.STATION -> listOfNotNull(place.capacity?.let { "Capacidad: $it" })
-    PlaceType.STORE, PlaceType.WORKSHOP -> listOfNotNull(place.schedule?.let { "Horario: $it" })
+    PlaceType.STORE, PlaceType.WORKSHOP -> listOfNotNull(place.schedule?.let { "Horario: ${scheduleTo12Hour(it)}" })
     PlaceType.RESTROOM -> listOfNotNull(
-        place.schedule?.let { "Horario: $it" },
+        place.schedule?.let { "Horario: ${scheduleTo12Hour(it)}" },
         place.cost?.let { "Costo: $$it" }
     )
     else -> emptyList()
