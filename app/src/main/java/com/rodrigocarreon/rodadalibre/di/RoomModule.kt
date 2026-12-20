@@ -19,7 +19,10 @@ object RoomModule {
     @Singleton
     @Provides
     fun provideRoom(@ApplicationContext context: Context) = Room.databaseBuilder(context,
-        RodadaLibreDatabase::class.java, DATABASE_NAME).build()
+        RodadaLibreDatabase::class.java, DATABASE_NAME)
+        // Only a cache of the API: on a new version it is emptied and filled again
+        .fallbackToDestructiveMigration(dropAllTables = true)
+        .build()
 
     @Singleton
     @Provides

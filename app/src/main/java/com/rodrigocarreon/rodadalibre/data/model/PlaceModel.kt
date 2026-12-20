@@ -23,6 +23,9 @@ data class PlaceModel (
     val longitude: Double,
     @SerializedName("photos")
     val photos: List<String> = emptyList(),
+    // Who created it, null for places from before the API saved it
+    @SerializedName("user_id")
+    val userId: Int? = null,
     // The same photos with their ids, to remove them when editing
     @SerializedName("photo_items")
     val photoItems: List<PhotoItem>? = null

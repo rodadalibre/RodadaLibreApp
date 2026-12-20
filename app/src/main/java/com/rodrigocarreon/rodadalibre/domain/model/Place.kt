@@ -13,8 +13,10 @@ data class Place (
     val capacity: Int?,
     val latitude: Double,
     val longitude: Double,
-    val photos: List<String> = emptyList()
+    val photos: List<String> = emptyList(),
+    // Who created it: only they or an admin can edit it
+    val userId: Int? = null
 )
 
 fun PlaceEntity.toDomain() =
-    Place(id, type, name, description, schedule,cost, capacity, latitude, longitude, photos)
+    Place(id, type, name, description, schedule,cost, capacity, latitude, longitude, photos, userId)
