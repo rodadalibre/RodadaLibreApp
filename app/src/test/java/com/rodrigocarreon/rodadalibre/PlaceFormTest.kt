@@ -1,5 +1,7 @@
 package com.rodrigocarreon.rodadalibre
 
+import com.rodrigocarreon.rodadalibre.data.model.PhotoItem
+import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.domain.model.PlaceForm
 import com.rodrigocarreon.rodadalibre.domain.model.scheduleTo12Hour
@@ -21,6 +23,39 @@ class PlaceFormTest {
         latitude = 21.88,
         longitude = -102.29
     )
+
+    private fun place(schedule: String?) = PlaceModel(
+        id = 7, type = PlaceType.RESTROOM, name = "Parián", description = null, schedule = schedule,
+        cost = 10.0, capacity = null, latitude = 21.88, longitude = -102.29,
+        photoItems = listOf(PhotoItem(1, "https://fotos/a.jpg"), PhotoItem(2, "https://fotos/b.jpg"))
+    )
+
+    @Test
+    fun editFormStartsWithThePlace() {
+        val edit = PlaceForm.from(place("9:00 - 21:30"))
+        assertEquals("09:00", edit.opensAt)
+        assertEquals("21:30", edit.closesAt)
+        assertEquals("10", edit.cost)
+        assertEquals(listOf("https://fotos/a.jpg", "https://fotos/b.jpg"), edit.photos)
+        // Nothing changed: no photos to upload or remove
+        assertEquals(emptyList<String>(), edit.newPhotos)
+        assertNull(edit.toRequest()!!.removePhotoIds)
+    }
+
+    @Test
+    fun editSendsOnlyTheChangedPhotos() {
+        val edit = PlaceForm.from(place(null)).let { it.copy(photos = it.photos - "https://fotos/a.jpg" + "content://new") }
+        assertEquals(listOf("content://new"), edit.newPhotos)
+        assertEquals(listOf(1), edit.toRequest()!!.removePhotoIds)
+    }
+
+    @Test
+    fun oldFreeTextScheduleIsKeptUntilChanged() {
+        val edit = PlaceForm.from(place("Lunes a viernes"))
+        assertEquals("Lunes a viernes", edit.toRequest()!!.schedule)
+        assertEquals("08:00 - 18:00", edit.copy(opensAt = "08:00", closesAt = "18:00").toRequest()!!.schedule)
+        assertNull(edit.copy(oldSchedule = "").toRequest()!!.schedule)
+    }
 
     @Test
     fun requiredFieldsMustBePresent() {
