@@ -133,6 +133,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                             },
                             onFinished = { published ->
                                 navController.popBackStack()
+                                viewModel.notifyPlaceSent(published)
                                 if (published) viewModel.loadPlaces()
                             }
                         )

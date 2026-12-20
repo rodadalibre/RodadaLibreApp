@@ -99,6 +99,7 @@ fun CreatePlaceScreen(
     val authState by sessionViewModel.authState.collectAsState()
     val state by viewModel.state.collectAsState()
     val result = (state as? CreatePlaceState.Finished)?.result
+    val isSent = result == CreatePlaceResult.PUBLISHED || result == CreatePlaceResult.PENDING
     val locationState by viewModel.locationState.collectAsState()
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -122,13 +123,7 @@ fun CreatePlaceScreen(
     LaunchedEffect(result) {
         // Shows the login
         if (result == CreatePlaceResult.SESSION_EXPIRED) sessionViewModel.checkSession()
-    }
-
-    if (result == CreatePlaceResult.PUBLISHED || result == CreatePlaceResult.PENDING) {
-        val published = result == CreatePlaceResult.PUBLISHED
-        BackHandler { onFinished(published) }
-        PlaceSentContent(published = published, onClose = { onFinished(published) })
-        return
+        if (isSent) onFinished(result == CreatePlaceResult.PUBLISHED)
     }
 
     val showLocationStep = authState is AuthState.Authenticated && isChoosingLocation
@@ -191,7 +186,8 @@ fun CreatePlaceScreen(
                         viewModel.clearLocationState()
                         isChoosingLocation = true
                     },
-                    isSending = state is CreatePlaceState.Sending,
+                    // Stays busy until the screen closes, so it can't be sent twice
+                    isSending = state is CreatePlaceState.Sending || isSent,
                     error = when (result) {
                         CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviar el lugar."
                         CreatePlaceResult.PHOTO_ERROR -> "No se pudieron subir las fotos. Inténtalo de nuevo o quítalas."
@@ -784,39 +780,5 @@ private fun LabeledField(
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
             )
         )
-    }
-}
-
-@Composable
-private fun PlaceSentContent(published: Boolean, onClose: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_check),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(72.dp)
-        )
-        Text(
-            text = if (published) "Lugar publicado" else "¡Gracias por contribuir!",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = if (published) "Ya está disponible en el mapa." else "Revisaremos el lugar antes de publicarlo en el mapa.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        Button(
-            onClick = onClose,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(text = "Volver al mapa", fontWeight = FontWeight.Bold)
-        }
     }
 }

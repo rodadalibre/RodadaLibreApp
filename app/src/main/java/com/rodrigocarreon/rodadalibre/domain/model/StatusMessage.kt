@@ -4,5 +4,6 @@ package com.rodrigocarreon.rodadalibre.domain.model
 data class StatusMessage(
     val title: String,
     val description: String? = null,
-    val isOffline: Boolean = false
+    val isOffline: Boolean = false,
+    val isSuccess: Boolean = false
 )
