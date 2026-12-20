@@ -1,7 +1,9 @@
 package com.rodrigocarreon.rodadalibre.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rodrigocarreon.rodadalibre.core.CameraPhotos
 import com.rodrigocarreon.rodadalibre.core.LocationProvider
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceResult
 import com.rodrigocarreon.rodadalibre.domain.CreatePlaceUseCase
@@ -31,7 +33,8 @@ sealed class CurrentLocationState {
 @HiltViewModel
 class CreatePlaceViewModel @Inject constructor(
     private val createPlaceUseCase: CreatePlaceUseCase,
-    private val locationProvider: LocationProvider
+    private val locationProvider: LocationProvider,
+    private val cameraPhotos: CameraPhotos
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<CreatePlaceState>(CreatePlaceState.Idle)
@@ -64,6 +67,13 @@ class CreatePlaceViewModel @Inject constructor(
     fun clearLocationState() {
         locationJob?.cancel()
         _locationState.value = CurrentLocationState.Idle
+    }
+
+    fun newPhotoUri(): Uri = cameraPhotos.newPhotoUri()
+
+    // Runs when the user leaves the screen, not when the system kills the app while the camera is open
+    override fun onCleared() {
+        cameraPhotos.deleteAll()
     }
 
     fun submit(form: PlaceForm) {

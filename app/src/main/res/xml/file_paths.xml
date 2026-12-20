@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Must match the folder in CameraPhotos.kt -->
+    <cache-path name="camera_photos" path="camera_photos/" />
+</paths>

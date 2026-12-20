@@ -1,7 +1,10 @@
 package com.rodrigocarreon.rodadalibre.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.google.android.gms.maps.model.CameraPosition
@@ -74,6 +78,7 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceViewModel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CurrentLocationState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
+import java.io.IOException
 
 // Backend limits
 private const val MAX_NAME_LENGTH = 100
@@ -193,6 +198,7 @@ fun CreatePlaceScreen(
                         CreatePlaceResult.ERROR -> "No se pudo enviar el lugar. Revisa tu conexión e inténtalo de nuevo."
                         else -> null
                     },
+                    newPhotoUri = viewModel::newPhotoUri,
                     onSubmit = { viewModel.submit(form) }
                 )
             }
@@ -369,6 +375,7 @@ private fun DetailsStep(
     onAdjustLocation: () -> Unit,
     isSending: Boolean,
     error: String?,
+    newPhotoUri: () -> Uri,
     onSubmit: () -> Unit
 ) {
     Column(
@@ -445,7 +452,8 @@ private fun DetailsStep(
 
         PhotosField(
             photos = form.photos,
-            onPhotosChange = { onFormChange(form.copy(photos = it)) }
+            onPhotosChange = { onFormChange(form.copy(photos = it)) },
+            newPhotoUri = newPhotoUri
         )
 
         if (error != null && !isSending) {
@@ -574,7 +582,31 @@ private fun TimeButton(
 }
 
 @Composable
-private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> Unit) {
+private fun PhotosField(
+    photos: List<String>,
+    onPhotosChange: (List<String>) -> Unit,
+    newPhotoUri: () -> Uri
+) {
+    val context = LocalContext.current
+    var isMenuOpen by remember { mutableStateOf(false) }
+    // Saved because the system may kill the app while the camera is open
+    var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val photo = pendingPhoto
+        if (taken && photo != null) onPhotosChange((photos + photo).take(MAX_PHOTOS))
+        pendingPhoto = null
+    }
+    fun takePhoto() {
+        try {
+            val uri = newPhotoUri().toString()
+            pendingPhoto = uri
+            camera.launch(uri.toUri())
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, "No se encontró una app de cámara", Toast.LENGTH_LONG).show()
+        } catch (e: IOException) {
+            Toast.makeText(context, "No hay espacio para guardar la foto", Toast.LENGTH_LONG).show()
+        }
+    }
     val dashColor = MaterialTheme.colorScheme.outline
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)
@@ -634,9 +666,7 @@ private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> 
                                     )
                                 )
                             }
-                            .clickable(role = Role.Button) {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
+                            .clickable(role = Role.Button) { isMenuOpen = true },
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -649,6 +679,81 @@ private fun PhotosField(photos: List<String>, onPhotosChange: (List<String>) -> 
                     }
                 }
             }
+        }
+    }
+
+    if (isMenuOpen) {
+        PhotoSourceSheet(
+            onDismiss = { isMenuOpen = false },
+            onTakePhoto = {
+                isMenuOpen = false
+                takePhoto()
+            },
+            onOpenGallery = {
+                isMenuOpen = false
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        )
+    }
+}
+
+/** Card that slides up from the bottom to choose between the camera and the gallery. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhotoSourceSheet(onDismiss: () -> Unit, onTakePhoto: () -> Unit, onOpenGallery: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Opens whole, also in landscape
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Agregar foto",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PhotoSourceOption("Tomar foto", R.drawable.ic_camera, onTakePhoto, Modifier.weight(1f))
+                PhotoSourceOption("Elegir de la galería", R.drawable.ic_gallery, onOpenGallery, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoSourceOption(label: String, iconRes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Button },
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFF6F6F8),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(16.dp).size(28.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
