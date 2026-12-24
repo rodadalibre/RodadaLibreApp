@@ -34,6 +34,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.rodrigocarreon.rodadalibre.ui.screens.ChangePasswordScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.CreatePlaceScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
+import com.rodrigocarreon.rodadalibre.ui.screens.MyContributionsScreen
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileScreen
@@ -135,6 +136,9 @@ fun AppNavigation(viewModel: PlacesViewModel){
                         ProfileScreen(
                             onNavigateToProfileSettings = {
                                 navController.navigate("profile_settings_screen")
+                            },
+                            onNavigateToContributions = {
+                                navController.navigate("my_contributions_screen")
                             }
                         )
                     }
@@ -177,6 +181,12 @@ fun AppNavigation(viewModel: PlacesViewModel){
                                 }
                             }
                         )
+                    }
+                }
+
+                composable("my_contributions_screen") {
+                    ScreenSurface(reserveNavBar = false) {
+                        MyContributionsScreen(onNavigateBack = { navController.popBackStack() })
                     }
                 }
 

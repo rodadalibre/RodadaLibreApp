@@ -28,6 +28,7 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 @Composable
 fun ProfileScreen(
     onNavigateToProfileSettings: () -> Unit,
+    onNavigateToContributions: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val authState by viewModel.authState.collectAsState()
@@ -51,7 +52,8 @@ fun ProfileScreen(
                 UserProfileContent(
                     user = state.user,
                     onLogoutClick = { viewModel.logout() },
-                    onProfileSettingsClick = onNavigateToProfileSettings
+                    onProfileSettingsClick = onNavigateToProfileSettings,
+                    onContributionsClick = onNavigateToContributions
                 )
             }
         }
@@ -62,7 +64,8 @@ fun ProfileScreen(
 fun UserProfileContent(
     user: User,
     onLogoutClick: () -> Unit,
-    onProfileSettingsClick: () -> Unit
+    onProfileSettingsClick: () -> Unit,
+    onContributionsClick: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
@@ -118,35 +121,19 @@ fun UserProfileContent(
             }
 
             ProfileCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onProfileSettingsClick)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_account),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                Column {
+                    ProfileOption(
+                        iconRes = R.drawable.ic_account,
+                        title = "Ver Perfil",
+                        subtitle = "Información personal y contraseña",
+                        onClick = onProfileSettingsClick
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Ver Perfil",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Información personal y contraseña",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ProfileOption(
+                        iconRes = R.drawable.ic_place,
+                        title = "Mis contribuciones",
+                        subtitle = "Lugares que agregaste, cambiaste o reportaste",
+                        onClick = onContributionsClick
                     )
                 }
             }
@@ -171,6 +158,38 @@ fun UserProfileContent(
             Spacer(modifier = Modifier.width(8.dp))
             Text("Cerrar Sesión", fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+/** A row of the profile that opens another screen. */
+@Composable
+private fun ProfileOption(iconRes: Int, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            painter = painterResource(id = R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
