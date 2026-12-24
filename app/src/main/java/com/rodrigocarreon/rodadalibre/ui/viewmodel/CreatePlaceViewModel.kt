@@ -7,6 +7,7 @@ import com.rodrigocarreon.rodadalibre.core.CameraPhotos
 import com.rodrigocarreon.rodadalibre.core.LocationProvider
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceResult
 import com.rodrigocarreon.rodadalibre.domain.CreatePlaceUseCase
+import com.rodrigocarreon.rodadalibre.domain.GetPlaceUseCase
 import com.rodrigocarreon.rodadalibre.domain.model.PlaceForm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -22,6 +23,12 @@ sealed class CreatePlaceState {
     data class Finished(val result: CreatePlaceResult) : CreatePlaceState()
 }
 
+sealed class LoadPlaceState {
+    object Loading : LoadPlaceState()
+    data class Loaded(val form: PlaceForm) : LoadPlaceState()
+    object Error : LoadPlaceState()
+}
+
 sealed class CurrentLocationState {
     object Idle : CurrentLocationState()
     object Locating : CurrentLocationState()
@@ -33,6 +40,7 @@ sealed class CurrentLocationState {
 @HiltViewModel
 class CreatePlaceViewModel @Inject constructor(
     private val createPlaceUseCase: CreatePlaceUseCase,
+    private val getPlaceUseCase: GetPlaceUseCase,
     private val locationProvider: LocationProvider,
     private val cameraPhotos: CameraPhotos
 ) : ViewModel() {
@@ -45,6 +53,17 @@ class CreatePlaceViewModel @Inject constructor(
     private var locationJob: Job? = null
 
     private val uploadedPhotoIds = mutableMapOf<String, Int>()
+
+    private val _loadState = MutableStateFlow<LoadPlaceState>(LoadPlaceState.Loading)
+    val loadState: StateFlow<LoadPlaceState> = _loadState.asStateFlow()
+
+    /** Loads the place to edit, to fill the form. */
+    fun loadPlace(id: Int) {
+        _loadState.value = LoadPlaceState.Loading
+        viewModelScope.launch {
+            _loadState.value = getPlaceUseCase(id)?.let { LoadPlaceState.Loaded(PlaceForm.from(it)) } ?: LoadPlaceState.Error
+        }
+    }
 
     fun hasLocationPermission(): Boolean = locationProvider.hasPermission()
 
@@ -76,14 +95,15 @@ class CreatePlaceViewModel @Inject constructor(
         cameraPhotos.deleteAll()
     }
 
-    fun submit(form: PlaceForm) {
+    /** Sends a new place, or the changes to [placeId]. */
+    fun submit(form: PlaceForm, placeId: Int? = null) {
         val request = form.toRequest() ?: return
         // A double tap must not send the place twice
         if (_state.value is CreatePlaceState.Sending) return
         _state.value = CreatePlaceState.Sending
 
         viewModelScope.launch {
-            _state.value = CreatePlaceState.Finished(createPlaceUseCase(request, form.photos, uploadedPhotoIds))
+            _state.value = CreatePlaceState.Finished(createPlaceUseCase(request, form.newPhotos, uploadedPhotoIds, placeId))
         }
     }
 }

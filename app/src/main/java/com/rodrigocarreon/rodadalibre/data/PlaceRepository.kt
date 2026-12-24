@@ -21,7 +21,11 @@ class PlaceRepository @Inject constructor(
         return service.getPlaces(lat, lng)
     }
 
+    suspend fun getPlace(id: Int): PlaceModel? = service.getPlace(id)
+
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = service.createPlace(request)
+
+    suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = service.updatePlace(id, request)
 
     suspend fun uploadPhoto(jpeg: ByteArray): Response<PhotoUploadResponse> = service.uploadPhoto(jpeg)
 

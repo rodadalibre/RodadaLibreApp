@@ -73,10 +73,12 @@ import com.rodrigocarreon.rodadalibre.domain.model.hasCost
 import com.rodrigocarreon.rodadalibre.domain.model.hasSchedule
 import com.rodrigocarreon.rodadalibre.domain.model.to12Hour
 import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
+import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceViewModel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CurrentLocationState
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.LoadPlaceState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 import java.io.IOException
 
@@ -86,13 +88,17 @@ private const val MAX_PHOTOS = 5
 
 private val CostInput = Regex("""\d{0,6}([.,]\d{0,2})?""")
 
-/** Proposes a new place: log in if needed, then one form with the details and the location, adjusted on its own map. */
+/**
+ * Proposes a new place, or changes to [placeId]: log in if needed, then one form with the details
+ * and the location, adjusted on its own map. When editing, the form starts with what the place has now.
+ */
 @Composable
 fun CreatePlaceScreen(
-    startLocation: LatLng,
+    startLocation: LatLng?,
     onNavigateBack: () -> Unit,
     // published: the place is already visible, with no review
     onFinished: (published: Boolean) -> Unit,
+    placeId: Int? = null,
     viewModel: CreatePlaceViewModel = hiltViewModel(),
     sessionViewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -107,12 +113,28 @@ fun CreatePlaceScreen(
 
     // Kept here, above the login, so an expired session doesn't lose what the user typed
     var form by rememberSaveable {
-        mutableStateOf(PlaceForm(latitude = startLocation.latitude, longitude = startLocation.longitude))
+        mutableStateOf(PlaceForm(latitude = startLocation?.latitude, longitude = startLocation?.longitude))
     }
+    // Saved so turning the phone doesn't load the place again over what the user changed
+    var isFormReady by rememberSaveable { mutableStateOf(placeId == null) }
+    val loadState by viewModel.loadState.collectAsState()
+    val isEditing = placeId != null
+    val role = (authState as? AuthState.Authenticated)?.user?.role
+    // Their changes are applied with no review
+    val isModerator = role == "admin" || role == "moderator"
+    // Only an admin can change the type of a place that exists
+    val canChangeType = !isEditing || role == "admin"
     var isChoosingLocation by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (authState is AuthState.Loading) sessionViewModel.checkSession()
+        if (!isFormReady) viewModel.loadPlace(placeId!!)
+    }
+    LaunchedEffect(loadState) {
+        (loadState as? LoadPlaceState.Loaded)?.takeIf { !isFormReady }?.let {
+            form = it.form
+            isFormReady = true
+        }
     }
     LaunchedEffect(locationState) {
         (locationState as? CurrentLocationState.Found)?.let {
@@ -144,7 +166,11 @@ fun CreatePlaceScreen(
                 )
             }
             Text(
-                text = "Agregar lugar",
+                text = when {
+                    !isEditing -> "Agregar lugar"
+                    isModerator -> "Editar lugar"
+                    else -> "Sugerir cambios"
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -157,6 +183,15 @@ fun CreatePlaceScreen(
 
                 authState is AuthState.Unauthenticated ->
                     AuthScreen(onAuthenticated = { sessionViewModel.checkSession() })
+
+                !isFormReady -> if (loadState is LoadPlaceState.Error) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(text = "No se pudo cargar el lugar. Revisa tu conexión.")
+                        Button(onClick = { viewModel.loadPlace(placeId!!) }) { Text(text = "Reintentar") }
+                    }
+                } else {
+                    CircularProgressIndicator()
+                }
 
                 isChoosingLocation -> LocationStep(
                     start = LatLng(form.latitude!!, form.longitude!!),
@@ -189,13 +224,24 @@ fun CreatePlaceScreen(
                     // Stays busy until the screen closes, so it can't be sent twice
                     isSending = state is CreatePlaceState.Sending || isSent,
                     error = when (result) {
-                        CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviar el lugar."
+                        CreatePlaceResult.SESSION_EXPIRED -> "Tu sesión había expirado. Vuelve a enviarlo."
+                        CreatePlaceResult.FORBIDDEN -> "Solo puedes editar los lugares que agregaste."
                         CreatePlaceResult.PHOTO_ERROR -> "No se pudieron subir las fotos. Inténtalo de nuevo o quítalas."
-                        CreatePlaceResult.ERROR -> "No se pudo enviar el lugar. Revisa tu conexión e inténtalo de nuevo."
+                        CreatePlaceResult.ERROR -> if (isEditing) {
+                            "No se pudieron enviar los cambios. Revisa tu conexión e inténtalo de nuevo."
+                        } else {
+                            "No se pudo enviar el lugar. Revisa tu conexión e inténtalo de nuevo."
+                        }
                         else -> null
                     },
                     newPhotoUri = viewModel::newPhotoUri,
-                    onSubmit = { viewModel.submit(form) }
+                    canChangeType = canChangeType,
+                    submitLabel = when {
+                        !isEditing -> "Enviar"
+                        isModerator -> "Guardar cambios"
+                        else -> "Enviar sugerencia"
+                    },
+                    onSubmit = { viewModel.submit(form, placeId) }
                 )
             }
         }
@@ -372,6 +418,8 @@ private fun DetailsStep(
     isSending: Boolean,
     error: String?,
     newPhotoUri: () -> Uri,
+    submitLabel: String,
+    canChangeType: Boolean,
     onSubmit: () -> Unit
 ) {
     Column(
@@ -388,12 +436,21 @@ private fun DetailsStep(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            CategoryFilterMenu(
-                selectedCategory = form.type.name,
-                onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
-                showAll = false,
-                verticalPadding = 4.dp
-            )
+            if (canChangeType) {
+                CategoryFilterMenu(
+                    selectedCategory = form.type.name,
+                    onCategorySelected = { onFormChange(form.copy(type = PlaceType.valueOf(it))) },
+                    showAll = false,
+                    verticalPadding = 4.dp
+                )
+            } else {
+                Text(
+                    text = "${typeLabel(form.type)} · Solo un administrador puede cambiarla",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
         }
 
         LocationField(
@@ -475,7 +532,7 @@ private fun DetailsStep(
             if (isSending) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             } else {
-                Text(text = "Enviar", fontWeight = FontWeight.Bold)
+                Text(text = submitLabel, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -501,8 +558,8 @@ private fun ScheduleField(form: PlaceForm, onFormChange: (PlaceForm) -> Unit) {
                 onTimeChange = { onFormChange(form.copy(closesAt = it)) },
                 modifier = Modifier.weight(1f)
             )
-            if (form.opensAt.isNotEmpty() || form.closesAt.isNotEmpty()) {
-                IconButton(onClick = { onFormChange(form.copy(opensAt = "", closesAt = "")) }) {
+            if (form.opensAt.isNotEmpty() || form.closesAt.isNotEmpty() || form.oldSchedule.isNotEmpty()) {
+                IconButton(onClick = { onFormChange(form.copy(opensAt = "", closesAt = "", oldSchedule = "")) }) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_close),
                         contentDescription = "Quitar horario",
@@ -510,6 +567,13 @@ private fun ScheduleField(form: PlaceForm, onFormChange: (PlaceForm) -> Unit) {
                     )
                 }
             }
+        }
+        if (form.oldSchedule.isNotEmpty() && form.opensAt.isEmpty() && form.closesAt.isEmpty()) {
+            Text(
+                text = "Horario actual: ${form.oldSchedule}. Elige las horas para cambiarlo.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         if (form.isScheduleIncomplete) {
             Text(

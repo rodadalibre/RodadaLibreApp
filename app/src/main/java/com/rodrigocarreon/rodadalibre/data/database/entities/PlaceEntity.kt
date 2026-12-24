@@ -18,9 +18,10 @@ data class PlaceEntity (
     @SerializedName("capacity") val capacity: Int?,
     @SerializedName("latitude") val latitude: Double,
     @SerializedName("longitude") val longitude: Double,
-    @SerializedName("photos") val photos: List<String> = emptyList()
+    @SerializedName("photos") val photos: List<String> = emptyList(),
+    @SerializedName("user_id") val userId: Int? = null
 )
 
 fun PlaceModel.toDatabase() = PlaceEntity(
-    id, type, name, description, schedule, cost, capacity, latitude, longitude, photos
+    id, type, name, description, schedule, cost, capacity, latitude, longitude, photos, userId
 )

@@ -36,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +74,8 @@ fun PlaceCard(
     isOnline: Boolean,
     distanceKm: Float?,
     onDismiss: () -> Unit,
+    // Null when the user can't edit this place
+    onSuggestChanges: (() -> Unit)?,
     modifier: Modifier = Modifier
 ){
     val context = LocalContext.current
@@ -148,7 +151,7 @@ fun PlaceCard(
                         )
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFFE3F4EA)) {
                             Text(
-                                text = typeLabel(place),
+                                text = typeLabel(place.type),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color(0xFF1B5E37),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -229,6 +232,17 @@ fun PlaceCard(
                             modifier = Modifier.padding(start = 8.dp)
                         )
                     }
+
+                    // The changes are sent to the API, so only with connection
+                    if (isOnline && onSuggestChanges != null) {
+                        OutlinedButton(
+                            onClick = onSuggestChanges,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(text = "Sugerir cambios", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
 
@@ -298,7 +312,7 @@ private fun PlacePhotos(place: Place) {
 }
 
 /** Kind of place, for the tag next to the name. */
-private fun typeLabel(place: Place): String = when (place.type) {
+fun typeLabel(type: PlaceType): String = when (type) {
     PlaceType.STATION -> "Estación"
     PlaceType.STORE -> "Tienda"
     PlaceType.WORKSHOP -> "Agencia"

@@ -1,6 +1,7 @@
 package com.rodrigocarreon.rodadalibre.domain.model
 
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.data.model.categoryId
 import java.io.Serializable
@@ -32,10 +33,18 @@ data class PlaceForm(
     val closesAt: String = "",
     val capacity: String = "",
     val cost: String = "",
+    // Local uris of new photos and, when editing, the urls of the place's photos that are kept
     val photos: List<String> = emptyList(),
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    // When editing: the photos the place had, url to id
+    val currentPhotos: Map<String, Int> = emptyMap(),
+    // When editing: a schedule typed as free text before the hours could be picked, sent as it is until changed
+    val oldSchedule: String = ""
 ) : Serializable {
+    /** The photos to upload: the place's own are already in the server. */
+    val newPhotos get() = photos.filter { it !in currentPhotos }
+
     /** Only one of the two hours is chosen, so there is no valid schedule to send. */
     val isScheduleIncomplete get() = type.hasSchedule && opensAt.isEmpty() != closesAt.isEmpty()
 
@@ -46,11 +55,39 @@ data class PlaceForm(
             categoryId = type.categoryId ?: return null,
             name = name.trim().ifEmpty { return null },
             description = description.trim().ifEmpty { null },
-            schedule = "$opensAt - $closesAt".takeIf { type.hasSchedule && opensAt.isNotEmpty() },
+            schedule = when {
+                !type.hasSchedule -> null
+                opensAt.isNotEmpty() -> "$opensAt - $closesAt"
+                else -> oldSchedule.ifEmpty { null }
+            },
             capacity = capacity.toIntOrNull().takeIf { type.hasCapacity },
             cost = cost.replace(',', '.').toDoubleOrNull().takeIf { type.hasCost },
             latitude = latitude ?: return null,
-            longitude = longitude ?: return null
+            longitude = longitude ?: return null,
+            removePhotoIds = currentPhotos.filterKeys { it !in photos }.values.toList().ifEmpty { null }
         )
+    }
+
+    companion object {
+        /** The form to edit [place], filled with what it has now. */
+        fun from(place: PlaceModel): PlaceForm {
+            val hours = place.schedule?.takeIf { HourRange.matches(it) }?.split(" - ")?.map { it.padStart(5, '0') }
+            val photos = place.photoItems.orEmpty()
+            return PlaceForm(
+                type = place.type,
+                name = place.name,
+                description = place.description.orEmpty(),
+                opensAt = hours?.get(0).orEmpty(),
+                closesAt = hours?.get(1).orEmpty(),
+                capacity = place.capacity?.toString().orEmpty(),
+                // 10.0 as "10" and 8.5 as "8.5", as the user would type it
+                cost = place.cost?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty(),
+                photos = photos.map { it.url },
+                latitude = place.latitude,
+                longitude = place.longitude,
+                currentPhotos = photos.associate { it.url to it.id },
+                oldSchedule = if (hours == null) place.schedule.orEmpty() else ""
+            )
+        }
     }
 }

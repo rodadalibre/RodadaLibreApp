@@ -161,11 +161,12 @@ class PlacesViewModel @Inject constructor(
         _networkMessage.value = StatusMessage("Sin conexión", "Conéctate a internet para agregar un lugar.", isOffline = true)
     }
 
-    fun notifyPlaceSent(published: Boolean) {
-        _networkMessage.value = if (published) {
-            StatusMessage("Lugar publicado", "Ya está disponible en el mapa.", isSuccess = true)
-        } else {
-            StatusMessage("¡Gracias por contribuir!", "Revisaremos el lugar antes de publicarlo.", isSuccess = true)
+    fun notifyPlaceSent(published: Boolean, edited: Boolean = false) {
+        _networkMessage.value = when {
+            edited && published -> StatusMessage("Cambios guardados", "Ya se ven en el mapa.", isSuccess = true)
+            edited -> StatusMessage("¡Gracias por contribuir!", "Revisaremos tus cambios antes de publicarlos.", isSuccess = true)
+            published -> StatusMessage("Lugar publicado", "Ya está disponible en el mapa.", isSuccess = true)
+            else -> StatusMessage("¡Gracias por contribuir!", "Revisaremos el lugar antes de publicarlo.", isSuccess = true)
         }
     }
 

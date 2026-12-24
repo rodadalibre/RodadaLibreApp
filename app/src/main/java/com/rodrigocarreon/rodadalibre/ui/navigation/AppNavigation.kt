@@ -15,6 +15,8 @@ import com.rodrigocarreon.rodadalibre.R
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import com.rodrigocarreon.rodadalibre.domain.model.Place
@@ -36,7 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.SearchStationsScreen
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.PlacesViewModel
+import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileSettingsScreen
 
 val ic_map = R.drawable.ic_map
@@ -64,6 +68,14 @@ fun AppNavigation(viewModel: PlacesViewModel){
     // The map's place sheet covers the nav bar, so hide the bar while a place is open
     val selectedPlace = remember { mutableStateOf<Place?>(null) }
     val onMap = currentRoute == null || currentRoute == BottomNavItem.Map.route
+    // Who is logged in, to show the edit button only on their places
+    val session: ProfileViewModel = hiltViewModel()
+    val authState by session.authState.collectAsState()
+    val hasSelectedPlace = selectedPlace.value != null
+    // Checked when a place opens, so a login or logout in the account tab is seen
+    LaunchedEffect(hasSelectedPlace) {
+        if (hasSelectedPlace) session.checkSession()
+    }
     val showNavBar = (currentRoute == null || MainTabs.any { it.route == currentRoute }) && !(onMap && selectedPlace.value != null)
 
     Scaffold { paddingValues ->
@@ -81,6 +93,13 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 selectedPlaceState = selectedPlace,
                 onAddPlace = {
                     navController.navigate("create_place_screen/${it.latitude}/${it.longitude}") { launchSingleTop = true }
+                },
+                onEditPlace = {
+                    navController.navigate("edit_place_screen/$it") { launchSingleTop = true }
+                },
+                canEdit = { place ->
+                    val user = (authState as? AuthState.Authenticated)?.user
+                    user != null && (user.role == "admin" || place.userId == user.id)
                 }
             )
 
@@ -135,6 +154,27 @@ fun AppNavigation(viewModel: PlacesViewModel){
                                 navController.popBackStack()
                                 viewModel.notifyPlaceSent(published)
                                 if (published) viewModel.loadPlaces()
+                            }
+                        )
+                    }
+                }
+
+                composable("edit_place_screen/{id}") { entry ->
+                    ScreenSurface(reserveNavBar = false) {
+                        CreatePlaceScreen(
+                            startLocation = null,
+                            placeId = entry.arguments!!.getString("id")!!.toInt(),
+                            onNavigateBack = {
+                                navController.popBackStack()
+                            },
+                            onFinished = { published ->
+                                navController.popBackStack()
+                                viewModel.notifyPlaceSent(published, edited = true)
+                                if (published) {
+                                    // Its sheet would keep showing the place as it was
+                                    selectedPlace.value = null
+                                    viewModel.loadPlaces()
+                                }
                             }
                         )
                     }
