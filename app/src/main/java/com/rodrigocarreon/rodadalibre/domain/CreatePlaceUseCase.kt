@@ -5,7 +5,6 @@ import com.rodrigocarreon.rodadalibre.data.PlaceRepository
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceResult
 import kotlinx.coroutines.CancellationException
-import retrofit2.Response
 import javax.inject.Inject
 
 class CreatePlaceUseCase @Inject constructor(
@@ -27,14 +26,14 @@ class CreatePlaceUseCase @Inject constructor(
             for (photo in photos) {
                 if (photo in uploadedIds) continue
                 val bytes = photoCompressor.compress(photo) ?: return CreatePlaceResult.PHOTO_ERROR
-                val response = withFreshToken { repository.uploadPhoto(bytes) }
+                val response = refreshTokenUseCase.withFreshToken { repository.uploadPhoto(bytes) }
                 if (response.code() == 401) return CreatePlaceResult.SESSION_EXPIRED
                 uploadedIds[photo] = response.body()?.photos?.firstOrNull()?.id
                     ?: return CreatePlaceResult.PHOTO_ERROR
             }
 
             val withPhotos = request.copy(photoIds = photos.mapNotNull { uploadedIds[it] })
-            val response = withFreshToken {
+            val response = refreshTokenUseCase.withFreshToken {
                 if (placeId == null) repository.createPlace(withPhotos) else repository.updatePlace(placeId, withPhotos)
             }
             return when (response.code()) {
@@ -49,11 +48,5 @@ class CreatePlaceUseCase @Inject constructor(
         } catch (e: Exception) {
             return CreatePlaceResult.ERROR
         }
-    }
-
-    // The token lasts an hour and may expire while the user fills in the form
-    private suspend fun <T> withFreshToken(call: suspend () -> Response<T>): Response<T> {
-        val response = call()
-        return if (response.code() == 401 && refreshTokenUseCase()) call() else response
     }
 }
