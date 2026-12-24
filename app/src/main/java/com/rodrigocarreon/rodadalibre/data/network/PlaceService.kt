@@ -1,5 +1,6 @@
 package com.rodrigocarreon.rodadalibre.data.network
 
+import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
@@ -30,6 +31,8 @@ class PlaceService @Inject constructor(
     }
 
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = api.createPlace(request)
+
+    suspend fun getContributions(): Response<ContributionListResponse> = api.getContributions()
 
     suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = api.updatePlace(id, request)
 

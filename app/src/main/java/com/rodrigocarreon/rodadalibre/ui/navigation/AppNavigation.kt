@@ -15,6 +15,7 @@ import com.rodrigocarreon.rodadalibre.R
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.runtime.Composable
+import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +35,9 @@ import com.google.android.gms.maps.model.LatLng
 import com.rodrigocarreon.rodadalibre.ui.screens.ChangePasswordScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.CreatePlaceScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
+import com.rodrigocarreon.rodadalibre.ui.screens.MyContributionsScreen
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rodrigocarreon.rodadalibre.ui.screens.ProfileScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.SearchStationsScreen
@@ -135,6 +138,9 @@ fun AppNavigation(viewModel: PlacesViewModel){
                         ProfileScreen(
                             onNavigateToProfileSettings = {
                                 navController.navigate("profile_settings_screen")
+                            },
+                            onNavigateToContributions = {
+                                navController.navigate("my_contributions_screen")
                             }
                         )
                     }
@@ -152,7 +158,10 @@ fun AppNavigation(viewModel: PlacesViewModel){
                             },
                             onFinished = { published ->
                                 navController.popBackStack()
-                                viewModel.notifyPlaceSent(published)
+                                // From my contributions, the new one in the list says it; the message is for the map
+                                if (navController.currentDestination?.route != "my_contributions_screen") {
+                                    viewModel.notifyPlaceSent(published)
+                                }
                                 if (published) viewModel.loadPlaces()
                             }
                         )
@@ -174,6 +183,24 @@ fun AppNavigation(viewModel: PlacesViewModel){
                                     // Its sheet would keep showing the place as it was
                                     selectedPlace.value = null
                                     viewModel.loadPlaces()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                composable("my_contributions_screen") {
+                    ScreenSurface(reserveNavBar = false) {
+                        val context = LocalContext.current
+                        MyContributionsScreen(
+                            onNavigateBack = { navController.popBackStack() },
+                            onAddPlace = {
+                                val start = viewModel.newPlaceStart()
+                                if (!viewModel.isInternetAvailable() || start == null) {
+                                    // No map pill on this screen
+                                    Toast.makeText(context, "Conéctate a internet para agregar un lugar.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    navController.navigate("create_place_screen/${start.latitude}/${start.longitude}") { launchSingleTop = true }
                                 }
                             }
                         )

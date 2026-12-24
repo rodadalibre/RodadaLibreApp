@@ -1,5 +1,6 @@
 package com.rodrigocarreon.rodadalibre.data.network
 
+import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceListResponse
@@ -32,6 +33,9 @@ interface PlaceClient {
     /** 200 when it is applied right away (admins and moderators), 202 when it waits for review. */
     @PUT("v1/places/{id}")
     suspend fun updatePlace(@Path("id") id: Int, @Body request: CreatePlaceRequest): Response<Unit>
+
+    @GET("v1/contributions")
+    suspend fun getContributions(): Response<ContributionListResponse>
 
     @Multipart
     @POST("v1/photos/upload")
