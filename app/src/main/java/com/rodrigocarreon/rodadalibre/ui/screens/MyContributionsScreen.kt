@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,17 +69,26 @@ fun MyContributionsScreen(
     var filter by rememberSaveable { mutableStateOf(ContributionFilter.ALL) }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
-        IconButton(onClick = onNavigateBack, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
-            Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onNavigateBack) {
+                Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
+            }
+            Column {
+                Text(text = "Mis contribuciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Lugares que agregaste, cambiaste o reportaste",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            Text(text = "Mis Contribuciones", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                text = "Lugares que agregaste, cambiaste o reportaste",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             when (val current = state) {
@@ -181,6 +191,11 @@ private fun ContributionItem(contribution: Contribution) {
         "rejected" -> Color(0xFFFBE4E4) to Color(0xFFA32020)
         else -> Color(0xFFFFF1D6) to Color(0xFF8A5A00)
     }
+    val statusIcon = when (contribution.status) {
+        "approved" -> R.drawable.ic_check
+        "rejected" -> R.drawable.ic_close
+        else -> R.drawable.ic_schedule
+    }
     val iconRes = when (contribution.type) {
         PlaceType.STATION -> R.drawable.ic_bikestation
         PlaceType.WORKSHOP -> R.drawable.ic_workshop
@@ -198,7 +213,7 @@ private fun ContributionItem(contribution: Contribution) {
         Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(44.dp)
                     .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
@@ -207,39 +222,40 @@ private fun ContributionItem(contribution: Contribution) {
                     painter = painterResource(id = iconRes),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = contribution.placeName ?: "Lugar eliminado",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(shape = RoundedCornerShape(8.dp), color = statusBackground) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = statusIcon),
+                                contentDescription = null,
+                                tint = statusText,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(text = contribution.statusLabel, color = statusText, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
                 Text(
-                    text = contribution.placeName ?: "Lugar eliminado",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = contribution.actionLabel,
+                    text = listOfNotNull(contribution.actionLabel, formatContributionDate(contribution.createdAt)).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(shape = RoundedCornerShape(50), color = statusBackground) {
-                        Text(
-                            text = contribution.statusLabel,
-                            color = statusText,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
-                    formatContributionDate(contribution.createdAt)?.let {
-                        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
                 contribution.adminComment?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = (if (contribution.status == "rejected") "Motivo: " else "Nota del moderador: ") + it,
