@@ -25,10 +25,6 @@ class MyContributionsViewModel @Inject constructor(
     private val _state = MutableStateFlow<ContributionsState>(ContributionsState.Loading)
     val state: StateFlow<ContributionsState> = _state.asStateFlow()
 
-    init {
-        load()
-    }
-
     fun load() {
         _state.value = ContributionsState.Loading
         viewModelScope.launch {

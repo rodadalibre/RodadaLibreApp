@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,79 +65,95 @@ private fun ContributionFilter.matches(contribution: Contribution) = when (this)
 @Composable
 fun MyContributionsScreen(
     onNavigateBack: () -> Unit,
+    onAddPlace: () -> Unit,
     viewModel: MyContributionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     var filter by rememberSaveable { mutableStateOf(ContributionFilter.ALL) }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
-            }
-            Column {
-                Text(text = "Mis contribuciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Lugares que agregaste, cambiaste o reportaste",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    // Also when coming back from adding a place, so the new one shows
+    LaunchedEffect(Unit) { viewModel.load() }
 
-        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            when (val current = state) {
-                is ContributionsState.Loading -> CircularProgressIndicator()
-
-                is ContributionsState.Error -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(text = "No se pudieron cargar tus contribuciones. Revisa tu conexión.")
-                    Button(onClick = viewModel::load) { Text(text = "Reintentar") }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
                 }
-
-                is ContributionsState.Loaded -> if (current.contributions.isEmpty()) {
+                Column {
+                    Text(text = "Mis contribuciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Aún no tienes contribuciones.\nAgrega un lugar desde el botón + del mapa.",
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
+                        text = "Lugares que agregaste, cambiaste o reportaste",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else {
-                    val shown = current.contributions.filter { filter.matches(it) }
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        FilterTabs(
-                            selected = filter,
-                            total = current.contributions.size,
-                            onSelect = { filter = it },
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                when (val current = state) {
+                    is ContributionsState.Loading -> CircularProgressIndicator()
+
+                    is ContributionsState.Error -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(text = "No se pudieron cargar tus contribuciones. Revisa tu conexión.")
+                        Button(onClick = viewModel::load) { Text(text = "Reintentar") }
+                    }
+
+                    is ContributionsState.Loaded -> if (current.contributions.isEmpty()) {
+                        Text(
+                            text = "Aún no tienes contribuciones.\nAgrega un lugar con el botón +.",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp)
                         )
-                        if (shown.isEmpty()) {
-                            Text(
-                                text = if (filter == ContributionFilter.PENDING) "No tienes contribuciones en revisión." else "Aún no se ha revisado ninguna.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                    } else {
+                        val shown = current.contributions.filter { filter.matches(it) }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            FilterTabs(
+                                selected = filter,
+                                total = current.contributions.size,
+                                onSelect = { filter = it },
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
                             )
-                        }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(shown, key = { it.id }) { ContributionItem(it) }
+                            if (shown.isEmpty()) {
+                                Text(
+                                    text = if (filter == ContributionFilter.PENDING) "No tienes contribuciones en revisión." else "Aún no se ha revisado ninguna.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp)
+                                )
+                            }
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                // Room at the bottom so the + button doesn't cover the last card
+                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(shown, key = { it.id }) { ContributionItem(it) }
+                            }
                         }
                     }
                 }
             }
+        }
+
+        FloatingActionButton(
+            onClick = onAddPlace,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ) {
+            Icon(painter = painterResource(id = R.drawable.ic_add), contentDescription = "Agregar lugar")
         }
     }
 }

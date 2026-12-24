@@ -52,6 +52,7 @@ class PlacesViewModel @Inject constructor(
     private val _areaPlaces = MutableStateFlow<List<Place>>(emptyList())
     private var userLocation: Pair<Double, Double>? = null
     private var lastFetchCenter: Pair<Double, Double>? = null
+    private var cameraCenter: LatLng? = null
     private var areaJob: Job? = null
 
     private val _isLoadingArea = MutableStateFlow(false)
@@ -93,7 +94,11 @@ class PlacesViewModel @Inject constructor(
      * Called when the map camera stops. Loads places around its center only when zoomed into a
      * city outside the user's synced area, and only if it moved far enough from the last fetch.
      */
+    /** Where a new place starts when it is added outside the map: where the map was left, or the user. */
+    fun newPlaceStart(): LatLng? = cameraCenter ?: userLocation?.let { (lat, lng) -> LatLng(lat, lng) }
+
     fun onCameraIdle(lat: Double, lng: Double, zoom: Float, visibleBounds: LatLngBounds?){
+        cameraCenter = LatLng(lat, lng)
         val user = userLocation ?: return // initial load still running
         val last = lastFetchCenter ?: return
         if (zoom < MIN_AREA_ZOOM) return
