@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,21 +27,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rodrigocarreon.rodadalibre.R
 import com.rodrigocarreon.rodadalibre.data.model.Contribution
+import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.data.model.actionLabel
 import com.rodrigocarreon.rodadalibre.data.model.formatContributionDate
 import com.rodrigocarreon.rodadalibre.data.model.statusLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ContributionsState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.MyContributionsViewModel
+
+private enum class ContributionFilter(val label: String) { ALL("Todos"), PENDING("Pendientes"), REVIEWED("Revisados") }
+
+private fun ContributionFilter.matches(contribution: Contribution) = when (this) {
+    ContributionFilter.ALL -> true
+    ContributionFilter.PENDING -> contribution.status == "pending"
+    ContributionFilter.REVIEWED -> contribution.status != "pending"
+}
 
 /** The places the user proposed, changed or reported, with how each review ended. */
 @Composable
@@ -48,21 +65,20 @@ fun MyContributionsScreen(
     viewModel: MyContributionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    var filter by rememberSaveable { mutableStateOf(ContributionFilter.ALL) }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
-            }
-            Text(text = "Mis contribuciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        IconButton(onClick = onNavigateBack, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
+            Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(text = "Mis Contribuciones", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                text = "Lugares que agregaste, cambiaste o reportaste",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             when (val current = state) {
@@ -84,14 +100,74 @@ fun MyContributionsScreen(
                         modifier = Modifier.padding(24.dp)
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(current.contributions, key = { it.id }) { ContributionItem(it) }
+                    val shown = current.contributions.filter { filter.matches(it) }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        FilterTabs(
+                            selected = filter,
+                            total = current.contributions.size,
+                            onSelect = { filter = it },
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                        )
+                        if (shown.isEmpty()) {
+                            Text(
+                                text = if (filter == ContributionFilter.PENDING) "No tienes contribuciones en revisión." else "Aún no se ha revisado ninguna.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            )
+                        }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(shown, key = { it.id }) { ContributionItem(it) }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Segmented control: the selected tab is a white pill over a gray track. */
+@Composable
+private fun FilterTabs(
+    selected: ContributionFilter,
+    total: Int,
+    onSelect: (ContributionFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xFFE9E9EE), RoundedCornerShape(12.dp))
+            .padding(4.dp)
+            .selectableGroup()
+    ) {
+        ContributionFilter.entries.forEach { tab ->
+            val isSelected = tab == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .shadow(2.dp, RoundedCornerShape(10.dp))
+                                .background(Color.White, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) }),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (tab == ContributionFilter.ALL) "${tab.label} ($total)" else tab.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                )
             }
         }
     }
@@ -105,6 +181,13 @@ private fun ContributionItem(contribution: Contribution) {
         "rejected" -> Color(0xFFFBE4E4) to Color(0xFFA32020)
         else -> Color(0xFFFFF1D6) to Color(0xFF8A5A00)
     }
+    val iconRes = when (contribution.type) {
+        PlaceType.STATION -> R.drawable.ic_bikestation
+        PlaceType.WORKSHOP -> R.drawable.ic_workshop
+        PlaceType.STORE -> R.drawable.ic_store
+        PlaceType.RESTROOM -> R.drawable.ic_wc
+        else -> R.drawable.ic_place
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -112,31 +195,59 @@ private fun ContributionItem(contribution: Contribution) {
         color = Color.White,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                // Decorative: the type is not needed to read the card
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = contribution.placeName ?: "Lugar eliminado",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Surface(shape = RoundedCornerShape(8.dp), color = statusBackground) {
+                Text(
+                    text = contribution.actionLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(50), color = statusBackground) {
+                        Text(
+                            text = contribution.statusLabel,
+                            color = statusText,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                    formatContributionDate(contribution.createdAt)?.let {
+                        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                contribution.adminComment?.takeIf { it.isNotBlank() }?.let {
                     Text(
-                        text = contribution.statusLabel,
-                        color = statusText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = (if (contribution.status == "rejected") "Motivo: " else "Nota del moderador: ") + it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-            }
-            Text(
-                text = listOfNotNull(contribution.actionLabel, formatContributionDate(contribution.createdAt)).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            contribution.adminComment?.takeIf { it.isNotBlank() }?.let {
-                Text(text = "Comentario del moderador: $it", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
