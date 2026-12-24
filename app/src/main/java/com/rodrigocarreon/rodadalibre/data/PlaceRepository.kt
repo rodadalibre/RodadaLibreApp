@@ -4,6 +4,7 @@ import android.location.Location
 import com.rodrigocarreon.rodadalibre.core.LocationProvider
 import com.rodrigocarreon.rodadalibre.data.database.dao.PlaceDao
 import com.rodrigocarreon.rodadalibre.data.database.entities.PlaceEntity
+import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
@@ -24,6 +25,8 @@ class PlaceRepository @Inject constructor(
     suspend fun getPlace(id: Int): PlaceModel? = service.getPlace(id)
 
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = service.createPlace(request)
+
+    suspend fun getContributions(): Response<ContributionListResponse> = service.getContributions()
 
     suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = service.updatePlace(id, request)
 
