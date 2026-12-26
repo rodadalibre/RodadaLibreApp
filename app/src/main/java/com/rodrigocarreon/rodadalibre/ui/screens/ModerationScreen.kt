@@ -370,8 +370,7 @@ private fun RequestCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // The map only while deciding: the reviewed ones are a short history
-            if (isPending) request.location?.let { LocationPreview(it, request.previousLocation) }
+            request.location?.let { LocationPreview(it, request.previousLocation) }
 
             if (request.photosToAdd.isNotEmpty() || request.photosToRemove.isNotEmpty()) {
                 PhotoRow(request.photosToAdd, request.photosToRemove)
