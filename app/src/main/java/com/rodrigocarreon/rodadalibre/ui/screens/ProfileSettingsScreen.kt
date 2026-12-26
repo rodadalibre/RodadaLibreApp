@@ -74,10 +74,6 @@ fun ProfileSettingsScreen(
     val passwordState by viewModel.passwordState.collectAsState()
     val deleteState by viewModel.deleteState.collectAsState()
 
-    LaunchedEffect(Unit) {
-        viewModel.checkSession()
-    }
-
     when (val state = authState) {
 
         is AuthState.Loading -> {

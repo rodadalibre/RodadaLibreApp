@@ -9,6 +9,7 @@ import com.rodrigocarreon.rodadalibre.data.model.RegisterRequest
 import com.rodrigocarreon.rodadalibre.data.model.UpdateProfileRequest
 import com.rodrigocarreon.rodadalibre.data.model.User
 import com.rodrigocarreon.rodadalibre.data.network.AuthApiClient
+import kotlinx.coroutines.flow.Flow
 import retrofit2.Response
 import javax.inject.Inject
 
@@ -16,6 +17,9 @@ class AuthRepository @Inject constructor(
     private val api: AuthApiClient,
     private val tokenDataStore: TokenDataStore
 ){
+    /** The saved user: null without a session. */
+    val user: Flow<User?> = tokenDataStore.getUser()
+
     suspend fun login(email: String, password: String): Boolean{
         try{
             val response = api.login(LoginRequest(email, password))
@@ -54,7 +58,7 @@ class AuthRepository @Inject constructor(
         try{
             val response = api.getUserProfile()
             if(response.isSuccessful){
-                return response.body()
+                return response.body()?.also { tokenDataStore.saveUser(it) }
             }
 
             return null
@@ -67,7 +71,7 @@ class AuthRepository @Inject constructor(
         try{
             val response = api.updateProfile(UpdateProfileRequest(firstName, lastName))
             if(response.isSuccessful){
-                return response.body()
+                return response.body()?.also { tokenDataStore.saveUser(it) }
             }
 
             return null
@@ -105,16 +109,13 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun logout(): Boolean{
+        // The session ends on the phone even if the server could not be told
         try{
-            val response = api.logout()
-            if(response.isSuccessful){
-                tokenDataStore.clearToken()
-                return true
-            }
-            return false
+            return api.logout().isSuccessful
         }catch (e: Exception){
-            tokenDataStore.clearToken()
             return false
+        }finally {
+            tokenDataStore.clearToken()
         }
     }
 
