@@ -84,6 +84,7 @@ import com.rodrigocarreon.rodadalibre.data.model.placeName
 import com.rodrigocarreon.rodadalibre.data.model.previousLocation
 import com.rodrigocarreon.rodadalibre.data.model.reason
 import com.rodrigocarreon.rodadalibre.data.model.requestChanges
+import com.rodrigocarreon.rodadalibre.data.model.shortName
 import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationViewModel
@@ -403,6 +404,15 @@ private fun RequestCard(
                         .joinToString(" • ") { "${if (it.label == "Tipo") "Categoría" else it.label}: ${it.after}" }
                     if (details.isNotEmpty()) Text(text = details, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+
+            request.reviewer?.let {
+                Text(
+                    text = "Revisado por ${it.shortName}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             request.adminComment?.takeIf { !isPending && it.isNotBlank() }?.let {

@@ -20,6 +20,8 @@ data class ModerationRequest(
     @SerializedName("photos_to_add") val photosToAdd: List<PhotoItem> = emptyList(),
     @SerializedName("photos_to_remove") val photosToRemove: List<PhotoItem> = emptyList(),
     @SerializedName("admin_comment") val adminComment: String? = null,
+    // Who approved or rejected it: the API only sends it to admins
+    @SerializedName("reviewer") val reviewer: RequestAuthor? = null,
     // "2026-12-23 18:30:00", in UTC
     @SerializedName("created_at") val createdAt: String
 )
@@ -49,9 +51,11 @@ val ModerationRequest.placeName: String?
 val ModerationRequest.placeType: PlaceType?
     get() = categoryType(payload?.get("category_id") ?: current?.get("category_id"))
 
-/** "Carlos M.": the author, short enough for a card. */
-val ModerationRequest.authorName: String
-    get() = listOfNotNull(user.firstName, user.lastName.firstOrNull()?.let { "$it." }).joinToString(" ")
+/** "Carlos M.": short enough for a card. */
+val RequestAuthor.shortName: String
+    get() = listOfNotNull(firstName, lastName.firstOrNull()?.let { "$it." }).joinToString(" ")
+
+val ModerationRequest.authorName: String get() = user.shortName
 
 private fun latLng(fields: Map<String, Any?>?): LatLng? {
     val lat = number(fields?.get("latitude"))?.toDouble() ?: return null
