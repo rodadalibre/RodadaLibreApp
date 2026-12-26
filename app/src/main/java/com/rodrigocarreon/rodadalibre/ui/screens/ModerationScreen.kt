@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,11 +32,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.google.android.gms.maps.GoogleMapOptions
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -232,28 +233,90 @@ fun ModerationScreen(
     }
 
     rejectingId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { rejectingId = null },
-            title = { Text(text = "Rechazar solicitud") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = "El autor verá el motivo en sus contribuciones.")
-                    OutlinedTextField(
-                        value = comment,
-                        onValueChange = { comment = it },
-                        label = { Text(text = "Motivo (opcional)") },
-                        modifier = Modifier.fillMaxWidth()
+        RejectDialog(
+            comment = comment,
+            onCommentChange = { comment = it },
+            onConfirm = {
+                rejectingId = null
+                viewModel.review(id, approve = false, comment = comment)
+            },
+            onDismiss = { rejectingId = null }
+        )
+    }
+}
+
+private val DangerRed = Color(0xFFD92D20)
+
+/** Same look as the profile's "Eliminar mi cuenta" dialog: red circle, centered text, two buttons. */
+@Composable
+private fun RejectDialog(
+    comment: String,
+    onCommentChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(Color(0xFFFDE4E4), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Decorative: the title says what the dialog is for
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = null,
+                        tint = DangerRed,
+                        modifier = Modifier.size(32.dp)
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    rejectingId = null
-                    viewModel.review(id, approve = false, comment = comment)
-                }) { Text(text = "Rechazar") }
-            },
-            dismissButton = { TextButton(onClick = { rejectingId = null }) { Text(text = "Cancelar") } }
-        )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Rechazar solicitud", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "La solicitud no se aplicará. Su autor verá el motivo en sus contribuciones.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "Motivo (opcional)", style = MaterialTheme.typography.labelLarge)
+                    OutlinedTextField(
+                        value = comment,
+                        onValueChange = onCommentChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(text = "Ej. Duplicado con una estación existente") },
+                        minLines = 2,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text(text = "Cancelar", fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = DangerRed, contentColor = Color.White)
+                    ) {
+                        Text(text = "Rechazar", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }
 
