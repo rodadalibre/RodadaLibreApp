@@ -105,16 +105,13 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun logout(): Boolean{
+        // The session ends on the phone even if the server could not be told
         try{
-            val response = api.logout()
-            if(response.isSuccessful){
-                tokenDataStore.clearToken()
-                return true
-            }
-            return false
+            return api.logout().isSuccessful
         }catch (e: Exception){
-            tokenDataStore.clearToken()
             return false
+        }finally {
+            tokenDataStore.clearToken()
         }
     }
 
