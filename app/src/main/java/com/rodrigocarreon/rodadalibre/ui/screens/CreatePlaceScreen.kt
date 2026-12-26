@@ -122,8 +122,8 @@ fun CreatePlaceScreen(
     val role = (authState as? AuthState.Authenticated)?.user?.role
     // Their changes are applied with no review
     val isModerator = role == "admin" || role == "moderator"
-    // Only an admin can change the type of a place that exists
-    val canChangeType = !isEditing || role == "admin"
+    // Only an admin or moderator can change the type of a place that exists
+    val canChangeType = !isEditing || isModerator
     var isChoosingLocation by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -445,7 +445,7 @@ private fun DetailsStep(
                 )
             } else {
                 Text(
-                    text = "${typeLabel(form.type)} · Solo un administrador puede cambiarla",
+                    text = "${typeLabel(form.type)} · Solo un moderador puede cambiarla",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
