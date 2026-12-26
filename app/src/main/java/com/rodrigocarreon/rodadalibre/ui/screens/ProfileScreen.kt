@@ -29,6 +29,7 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.ProfileViewModel
 fun ProfileScreen(
     onNavigateToProfileSettings: () -> Unit,
     onNavigateToContributions: () -> Unit,
+    onNavigateToModeration: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val authState by viewModel.authState.collectAsState()
@@ -53,7 +54,8 @@ fun ProfileScreen(
                     user = state.user,
                     onLogoutClick = { viewModel.logout() },
                     onProfileSettingsClick = onNavigateToProfileSettings,
-                    onContributionsClick = onNavigateToContributions
+                    onContributionsClick = onNavigateToContributions,
+                    onModerationClick = onNavigateToModeration
                 )
             }
         }
@@ -65,7 +67,8 @@ fun UserProfileContent(
     user: User,
     onLogoutClick: () -> Unit,
     onProfileSettingsClick: () -> Unit,
-    onContributionsClick: () -> Unit
+    onContributionsClick: () -> Unit,
+    onModerationClick: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
@@ -135,6 +138,15 @@ fun UserProfileContent(
                         subtitle = "Lugares que agregaste, cambiaste o reportaste",
                         onClick = onContributionsClick
                     )
+                    if (user.role == "admin" || user.role == "moderator") {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ProfileOption(
+                            iconRes = R.drawable.ic_check,
+                            title = "Moderación",
+                            subtitle = "Revisar lugares, cambios y reportes",
+                            onClick = onModerationClick
+                        )
+                    }
                 }
             }
 
