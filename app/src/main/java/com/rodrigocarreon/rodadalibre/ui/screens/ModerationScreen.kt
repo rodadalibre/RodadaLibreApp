@@ -4,27 +4,28 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,16 +58,29 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.google.android.gms.maps.GoogleMapOptions
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberCameraPositionState
 import com.rodrigocarreon.rodadalibre.R
 import com.rodrigocarreon.rodadalibre.data.model.FieldChange
 import com.rodrigocarreon.rodadalibre.data.model.ModerationRequest
 import com.rodrigocarreon.rodadalibre.data.model.PhotoItem
 import com.rodrigocarreon.rodadalibre.data.model.ReviewResult
 import com.rodrigocarreon.rodadalibre.data.model.actionLabel
+import com.rodrigocarreon.rodadalibre.data.model.authorName
 import com.rodrigocarreon.rodadalibre.data.model.createdAtIso
 import com.rodrigocarreon.rodadalibre.data.model.formatContributionDate
+import com.rodrigocarreon.rodadalibre.data.model.location
 import com.rodrigocarreon.rodadalibre.data.model.placeName
-import com.rodrigocarreon.rodadalibre.data.model.placeType
+import com.rodrigocarreon.rodadalibre.data.model.previousLocation
 import com.rodrigocarreon.rodadalibre.data.model.reason
 import com.rodrigocarreon.rodadalibre.data.model.requestChanges
 import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
@@ -71,133 +88,35 @@ import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationViewModel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ReviewState
 
-/** The requests waiting for review: new places, changes and reports. */
+private val ApproveGreen = Color(0xFF2E7D32)
+
+private enum class ActionFilter(val label: String, val action: String?) {
+    ALL("Todas", null), CREATE("Lugares nuevos", "create"), UPDATE("Cambios", "update"), DELETE("Reportes", "delete")
+}
+
+/** The requests to review, each one with what it changes and its buttons, and the latest reviewed ones. */
 @Composable
 fun ModerationScreen(
     viewModel: ModerationViewModel,
     onNavigateBack: () -> Unit,
-    onOpenRequest: (Int) -> Unit
-) {
-    val state by viewModel.state.collectAsState()
-
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
-        ScreenHeader(title = "Moderación", subtitle = "Solicitudes por revisar", onNavigateBack = onNavigateBack)
-
-        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            when (val current = state) {
-                is ModerationState.Loading -> CircularProgressIndicator()
-
-                is ModerationState.Error -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(text = "No se pudieron cargar las solicitudes. Revisa tu conexión.")
-                    Button(onClick = viewModel::load) { Text(text = "Reintentar") }
-                }
-
-                is ModerationState.Loaded -> if (current.requests.isEmpty()) {
-                    Text(
-                        text = "No hay solicitudes por revisar.",
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(current.requests, key = { it.id }) { request ->
-                            RequestItem(request, onClick = { onOpenRequest(request.id) })
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Back arrow, title and subtitle on white, as in my contributions. */
-@Composable
-private fun ScreenHeader(title: String, subtitle: String, onNavigateBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White)
-            .padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onNavigateBack) {
-            Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
-        }
-        Column {
-            Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-private fun RequestItem(request: ModerationRequest, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier.clickable(onClick = onClick).padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PlaceTypeIcon(request.placeType)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = request.placeName ?: "Lugar sin nombre",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = listOfNotNull(request.actionLabel, formatContributionDate(request.createdAtIso)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Por ${request.user.firstName} ${request.user.lastName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                painter = painterResource(id = R.drawable.ic_chevron_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/** One request with what it would change, to approve or reject it. */
-@Composable
-fun ModerationRequestScreen(
-    requestId: Int,
-    viewModel: ModerationViewModel,
-    onNavigateBack: () -> Unit,
-    // approved: so the map reloads the places
-    onReviewed: (approved: Boolean) -> Unit
+    // So the map reloads the places after an approval
+    onApproved: () -> Unit
 ) {
     val context = LocalContext.current
-    val state by viewModel.state.collectAsState()
+    val pending by viewModel.pending.collectAsState()
+    val reviewed by viewModel.reviewed.collectAsState()
     val reviewState by viewModel.reviewState.collectAsState()
-    val request = (state as? ModerationState.Loaded)?.requests?.firstOrNull { it.id == requestId }
-    var isRejecting by rememberSaveable { mutableStateOf(false) }
+    var showReviewed by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf(ActionFilter.ALL) }
+    var isFilterOpen by remember { mutableStateOf(false) }
+    // The request whose rejection is being written
+    var rejectingId by rememberSaveable { mutableStateOf<Int?>(null) }
     var comment by rememberSaveable { mutableStateOf("") }
-    val isSending = reviewState is ReviewState.Sending
+    val pendingCount = (pending as? ModerationState.Loaded)?.requests?.size
 
+    LaunchedEffect(showReviewed) {
+        if (showReviewed && reviewed !is ModerationState.Loaded) viewModel.loadReviewed()
+    }
     LaunchedEffect(reviewState) {
         val finished = reviewState as? ReviewState.Finished ?: return@LaunchedEffect
         val message = when (finished.result) {
@@ -206,98 +125,115 @@ fun ModerationRequestScreen(
             ReviewResult.ERROR -> "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."
         }
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        if (finished.approved && finished.result == ReviewResult.DONE) onApproved()
         viewModel.clearReview()
-        if (finished.result != ReviewResult.ERROR) onReviewed(finished.approved && finished.result == ReviewResult.DONE)
-    }
-    // Reviewed or gone from the list, and not waiting for its answer
-    LaunchedEffect(request == null, state) {
-        if (request == null && state is ModerationState.Loaded && reviewState is ReviewState.Idle) onNavigateBack()
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF6F6F8))) {
-        ScreenHeader(
-            title = request?.placeName ?: "Solicitud",
-            subtitle = request?.let { "${it.actionLabel} · Por ${it.user.firstName} ${it.user.lastName}" }.orEmpty(),
-            onNavigateBack = onNavigateBack
-        )
-        if (request == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return@Column
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            when (request.action) {
-                "delete" -> DetailCard(title = "Reporte") {
-                    Text(text = request.reason?.let { "Motivo: $it" } ?: "Sin motivo.", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = "Si lo apruebas, el lugar se ocultará del mapa.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
+        Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(painter = painterResource(id = R.drawable.ic_arrow_back), contentDescription = "Regresar")
                 }
-
-                else -> {
-                    val changes = requestChanges(request, ::typeLabel)
-                    DetailCard(title = if (request.action == "update") "Lo que cambia" else "Lugar propuesto") {
-                        if (changes.isEmpty()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Moderación de puntos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (pendingCount != null && pendingCount > 0) {
+                        Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFBE4E4), modifier = Modifier.padding(top = 4.dp)) {
                             Text(
-                                text = "No cambia ningún dato.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = if (pendingCount == 1) "1 Pendiente" else "$pendingCount Pendientes",
+                                color = Color(0xFFA32020),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
-                        changes.forEach { FieldChangeRow(it, showBefore = request.action == "update") }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { isFilterOpen = true }) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_tune),
+                            contentDescription = "Filtrar: ${filter.label}",
+                            tint = if (filter == ActionFilter.ALL) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    DropdownMenu(expanded = isFilterOpen, onDismissRequest = { isFilterOpen = false }) {
+                        ActionFilter.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(text = option.label, fontWeight = if (option == filter) FontWeight.Bold else null) },
+                                onClick = {
+                                    filter = option
+                                    isFilterOpen = false
+                                }
+                            )
+                        }
                     }
                 }
             }
-
-            if (request.photosToAdd.isNotEmpty()) {
-                DetailCard(title = "Fotos nuevas") { PhotoRow(request.photosToAdd) }
-            }
-            if (request.photosToRemove.isNotEmpty()) {
-                DetailCard(title = "Fotos que se quitan") { PhotoRow(request.photosToRemove, removed = true) }
+            TabRow(selectedTabIndex = if (showReviewed) 1 else 0, containerColor = Color.White) {
+                Tab(
+                    selected = !showReviewed,
+                    onClick = { showReviewed = false },
+                    text = { Text(text = pendingCount?.let { "Pendientes ($it)" } ?: "Pendientes") }
+                )
+                Tab(selected = showReviewed, onClick = { showReviewed = true }, text = { Text(text = "Revisados") })
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = { isRejecting = true },
-                enabled = !isSending,
-                modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-            ) {
-                Text(text = "Rechazar", fontWeight = FontWeight.Bold)
-            }
-            Button(
-                onClick = { viewModel.review(request.id, approve = true) },
-                enabled = !isSending,
-                modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSending) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(text = if (request.action == "delete") "Ocultar lugar" else "Aprobar", fontWeight = FontWeight.Bold)
+        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            when (val current = if (showReviewed) reviewed else pending) {
+                is ModerationState.Loading -> CircularProgressIndicator()
+
+                is ModerationState.Error -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(text = "No se pudieron cargar las solicitudes. Revisa tu conexión.")
+                    Button(onClick = { if (showReviewed) viewModel.loadReviewed() else viewModel.loadPending() }) {
+                        Text(text = "Reintentar")
+                    }
+                }
+
+                is ModerationState.Loaded -> {
+                    val shown = current.requests.filter { filter.action == null || it.action == filter.action }
+                    if (shown.isEmpty()) {
+                        Text(
+                            text = if (showReviewed) "Aún no hay solicitudes revisadas." else "No hay solicitudes por revisar.",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(shown, key = { it.id }) { request ->
+                                RequestCard(
+                                    request = request,
+                                    sending = (reviewState as? ReviewState.Sending)?.requestId == request.id,
+                                    busy = reviewState is ReviewState.Sending,
+                                    onApprove = { viewModel.review(request.id, approve = true) },
+                                    onReject = {
+                                        comment = ""
+                                        rejectingId = request.id
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    if (isRejecting && request != null) {
+    rejectingId?.let { id ->
         AlertDialog(
-            onDismissRequest = { isRejecting = false },
+            onDismissRequest = { rejectingId = null },
             title = { Text(text = "Rechazar solicitud") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,63 +248,234 @@ fun ModerationRequestScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    isRejecting = false
-                    viewModel.review(request.id, approve = false, comment = comment)
+                    rejectingId = null
+                    viewModel.review(id, approve = false, comment = comment)
                 }) { Text(text = "Rechazar") }
             },
-            dismissButton = { TextButton(onClick = { isRejecting = false }) { Text(text = "Cancelar") } }
+            dismissButton = { TextButton(onClick = { rejectingId = null }) { Text(text = "Cancelar") } }
         )
     }
 }
 
+/** A request: who and when, where, its photos, what it changes and, while pending, its buttons. */
 @Composable
-private fun DetailCard(title: String, content: @Composable () -> Unit) {
+private fun RequestCard(
+    request: ModerationRequest,
+    sending: Boolean,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    val isPending = request.status == "pending"
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = request.placeName ?: "Lugar sin nombre",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Tag(
+                    text = when (request.status) {
+                        "approved" -> "Aprobado"
+                        "rejected" -> "Rechazado"
+                        else -> request.actionLabel
+                    },
+                    colors = when (request.status) {
+                        "approved" -> Color(0xFFE3F4E8) to Color(0xFF1E6B34)
+                        "rejected" -> Color(0xFFFBE4E4) to Color(0xFFA32020)
+                        else -> Color(0xFFECECF0) to MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+            Text(
+                text = listOfNotNull(
+                    "Por: ${request.authorName}",
+                    formatContributionDate(request.createdAtIso),
+                    request.actionLabel.takeIf { !isPending }
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // The map only while deciding: the reviewed ones are a short history
+            if (isPending) request.location?.let { LocationPreview(it, request.previousLocation) }
+
+            if (request.photosToAdd.isNotEmpty() || request.photosToRemove.isNotEmpty()) {
+                PhotoRow(request.photosToAdd, request.photosToRemove)
+            }
+
+            when (request.action) {
+                "delete" -> {
+                    Text(text = request.reason?.let { "Motivo del reporte: $it" } ?: "Reporte sin motivo.", style = MaterialTheme.typography.bodyMedium)
+                    if (isPending) {
+                        Text(
+                            text = "Si lo apruebas, el lugar se ocultará del mapa.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+
+                "update" -> {
+                    val changes = requestChanges(request, ::typeLabel)
+                    if (changes.isEmpty()) {
+                        Text(text = "No cambia ningún dato.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    changes.forEach { FieldChangeRow(it) }
+                }
+
+                // A new place: its data in one line, as "Categoría: Estación • Capacidad: 12"
+                else -> {
+                    val details = requestChanges(request, ::typeLabel)
+                        .filter { it.label != "Nombre" && it.label != "Ubicación" }
+                        .joinToString(" • ") { "${if (it.label == "Tipo") "Categoría" else it.label}: ${it.after}" }
+                    if (details.isNotEmpty()) Text(text = details, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            request.adminComment?.takeIf { !isPending && it.isNotBlank() }?.let {
+                Text(
+                    text = (if (request.status == "rejected") "Motivo: " else "Nota: ") + it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (isPending) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    OutlinedButton(
+                        onClick = onReject,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(painter = painterResource(id = R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "Rechazar", fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = onApprove,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        // Approving a report hides the place, so it doesn't look like a harmless yes
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (request.action == "delete") MaterialTheme.colorScheme.error else ApproveGreen
+                        )
+                    ) {
+                        if (sending) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else {
+                            Text(
+                                text = when (request.action) {
+                                    "create" -> "Aprobar y publicar"
+                                    "delete" -> "Ocultar lugar"
+                                    else -> "Aprobar cambios"
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-/** A field: before, crossed out, and after. A new place only has the after. */
 @Composable
-private fun FieldChangeRow(change: FieldChange, showBefore: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = change.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (showBefore) {
-            Text(
-                text = change.before ?: "Vacío",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textDecoration = if (change.before != null) TextDecoration.LineThrough else null
-            )
-        }
+private fun Tag(text: String, colors: Pair<Color, Color>) {
+    Surface(shape = RoundedCornerShape(8.dp), color = colors.first) {
         Text(
-            text = (if (showBefore) "→ " else "") + (change.after ?: "Vacío"),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (showBefore) FontWeight.SemiBold else FontWeight.Normal
+            text = text,
+            color = colors.second,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
 
+/** A still map of the point. When an edit moves it, the current point shows faded beside the new one. */
 @Composable
-private fun PhotoRow(photos: List<PhotoItem>, removed: Boolean = false) {
+private fun LocationPreview(location: LatLng, previous: LatLng?) {
+    val context = LocalContext.current
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(location, 15f)
+    }
+    val properties = remember { MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style)) }
+
+    GoogleMap(
+        modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(12.dp)),
+        cameraPositionState = cameraPositionState,
+        // Lite: a picture of the map, cheap enough for every card of a list
+        googleMapOptionsFactory = { GoogleMapOptions().liteMode(true) },
+        properties = properties,
+        uiSettings = MapUiSettings(mapToolbarEnabled = false, zoomControlsEnabled = false, compassEnabled = false),
+        // A click listener stops lite mode from opening the Google Maps app
+        onMapClick = {}
+    ) {
+        previous?.let {
+            Marker(
+                state = remember(it) { MarkerState(position = it) },
+                title = "Ubicación actual",
+                alpha = 0.5f,
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+            )
+        }
+        Marker(state = remember(location) { MarkerState(position = location) }, title = if (previous != null) "Ubicación nueva" else null)
+    }
+}
+
+/** A changed field: before, crossed out, and after. */
+@Composable
+private fun FieldChangeRow(change: FieldChange) {
+    Column {
+        Text(text = change.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = change.before ?: "Vacío",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textDecoration = if (change.before != null) TextDecoration.LineThrough else null,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Text(text = "→", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = change.after ?: "Vacío",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
+    }
+}
+
+/** New photos, and the ones an edit removes with a red border. */
+@Composable
+private fun PhotoRow(added: List<PhotoItem>, removed: List<PhotoItem>) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(photos, key = { it.id }) { photo ->
+        items(added.map { it to false } + removed.map { it to true }, key = { it.first.id }) { (photo, isRemoved) ->
             AsyncImage(
                 model = photo.url,
-                contentDescription = if (removed) "Foto que se quita" else "Foto nueva",
+                contentDescription = if (isRemoved) "Foto que se quita" else "Foto nueva",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .then(if (removed) Modifier.border(2.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(12.dp)) else Modifier)
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(if (isRemoved) Modifier.border(2.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(10.dp)) else Modifier)
             )
         }
     }
