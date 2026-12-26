@@ -158,6 +158,32 @@ fun MyContributionsScreen(
     }
 }
 
+/** The place type's icon in a lilac square, for the cards of contributions and moderation. */
+@Composable
+fun PlaceTypeIcon(type: PlaceType?) {
+    val iconRes = when (type) {
+        PlaceType.STATION -> R.drawable.ic_bikestation
+        PlaceType.WORKSHOP -> R.drawable.ic_workshop
+        PlaceType.STORE -> R.drawable.ic_store
+        PlaceType.RESTROOM -> R.drawable.ic_wc
+        else -> R.drawable.ic_place
+    }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        // Decorative: the type is not needed to read the card
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
 /** Segmented control: the selected tab is a white pill over a gray track. */
 @Composable
 private fun FilterTabs(
@@ -214,14 +240,6 @@ private fun ContributionItem(contribution: Contribution) {
         "rejected" -> R.drawable.ic_close
         else -> R.drawable.ic_schedule
     }
-    val iconRes = when (contribution.type) {
-        PlaceType.STATION -> R.drawable.ic_bikestation
-        PlaceType.WORKSHOP -> R.drawable.ic_workshop
-        PlaceType.STORE -> R.drawable.ic_store
-        PlaceType.RESTROOM -> R.drawable.ic_wc
-        else -> R.drawable.ic_place
-    }
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -229,20 +247,7 @@ private fun ContributionItem(contribution: Contribution) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                // Decorative: the type is not needed to read the card
-                Icon(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            PlaceTypeIcon(contribution.type)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
