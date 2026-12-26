@@ -30,7 +30,7 @@ class PlaceRepository @Inject constructor(
 
     suspend fun getContributions(): Response<ContributionListResponse> = service.getContributions()
 
-    suspend fun getModerationRequests(): Response<ModerationRequestListResponse> = service.getModerationRequests()
+    suspend fun getModerationRequests(reviewed: Boolean): Response<ModerationRequestListResponse> = service.getModerationRequests(reviewed)
 
     suspend fun approveRequest(id: Int): Response<Unit> = service.approveRequest(id)
 

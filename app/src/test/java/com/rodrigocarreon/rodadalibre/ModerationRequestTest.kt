@@ -3,9 +3,14 @@ package com.rodrigocarreon.rodadalibre
 import com.rodrigocarreon.rodadalibre.data.model.FieldChange
 import com.rodrigocarreon.rodadalibre.data.model.ModerationRequest
 import com.rodrigocarreon.rodadalibre.data.model.RequestAuthor
+import com.rodrigocarreon.rodadalibre.data.model.authorName
+import com.rodrigocarreon.rodadalibre.data.model.location
+import com.rodrigocarreon.rodadalibre.data.model.previousLocation
 import com.rodrigocarreon.rodadalibre.data.model.placeName
 import com.rodrigocarreon.rodadalibre.data.model.requestChanges
+import com.google.android.gms.maps.model.LatLng
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ModerationRequestTest {
@@ -16,7 +21,10 @@ class ModerationRequestTest {
     )
 
     private fun request(action: String, payload: Map<String, Any?>, current: Map<String, Any?>? = this.current) =
-        ModerationRequest(1, action, payload, RequestAuthor("Ana", "López"), current, createdAt = "2026-12-23 18:30:00")
+        ModerationRequest(
+            id = 1, action = action, payload = payload, user = RequestAuthor("Ana", "López"), current = current,
+            createdAt = "2026-12-23 18:30:00"
+        )
 
     private fun changes(request: ModerationRequest) = requestChanges(request) { it.name }
 
@@ -55,6 +63,20 @@ class ModerationRequestTest {
             changes(create)
         )
         assertEquals("Estación", create.placeName)
+    }
+
+    @Test
+    fun mapShowsTheNewPointAndTheOldOneOnlyWhenItMoves() {
+        val moved = request("update", current + mapOf("latitude" to 21.881, "longitude" to -102.29))
+        assertEquals(LatLng(21.881, -102.29), moved.location)
+        assertEquals(LatLng(21.88, -102.29), moved.previousLocation)
+
+        val same = request("update", current + mapOf("latitude" to 21.88, "longitude" to -102.29))
+        assertNull(same.previousLocation)
+
+        // A report shows where the place is
+        assertEquals(LatLng(21.88, -102.29), request("delete", mapOf("reason" to null)).location)
+        assertEquals("Ana L.", same.authorName)
     }
 
     @Test

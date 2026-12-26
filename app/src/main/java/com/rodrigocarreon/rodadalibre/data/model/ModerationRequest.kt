@@ -1,5 +1,6 @@
 package com.rodrigocarreon.rodadalibre.data.model
 
+import com.google.android.gms.maps.model.LatLng
 import com.google.gson.annotations.SerializedName
 import com.rodrigocarreon.rodadalibre.domain.model.scheduleTo12Hour
 import java.math.BigDecimal
@@ -9,6 +10,8 @@ data class ModerationRequest(
     @SerializedName("id") val id: Int,
     // "create", "update" or "delete"
     @SerializedName("action") val action: String,
+    // "pending", "approved" or "rejected"
+    @SerializedName("status") val status: String = "pending",
     // What the user sent: the place's fields, photo_ids, remove_photo_ids, or a report's reason and name
     @SerializedName("payload") val payload: Map<String, Any?>?,
     @SerializedName("user") val user: RequestAuthor,
@@ -16,6 +19,7 @@ data class ModerationRequest(
     @SerializedName("current") val current: Map<String, Any?>?,
     @SerializedName("photos_to_add") val photosToAdd: List<PhotoItem> = emptyList(),
     @SerializedName("photos_to_remove") val photosToRemove: List<PhotoItem> = emptyList(),
+    @SerializedName("admin_comment") val adminComment: String? = null,
     // "2026-12-23 18:30:00", in UTC
     @SerializedName("created_at") val createdAt: String
 )
@@ -44,6 +48,23 @@ val ModerationRequest.placeName: String?
 
 val ModerationRequest.placeType: PlaceType?
     get() = categoryType(payload?.get("category_id") ?: current?.get("category_id"))
+
+/** "Carlos M.": the author, short enough for a card. */
+val ModerationRequest.authorName: String
+    get() = listOfNotNull(user.firstName, user.lastName.firstOrNull()?.let { "$it." }).joinToString(" ")
+
+private fun latLng(fields: Map<String, Any?>?): LatLng? {
+    val lat = number(fields?.get("latitude"))?.toDouble() ?: return null
+    val lng = number(fields?.get("longitude"))?.toDouble() ?: return null
+    return LatLng(lat, lng)
+}
+
+/** Where the place would be: the proposed point, or where it is for a report. */
+val ModerationRequest.location: LatLng? get() = latLng(payload).takeIf { action != "delete" } ?: latLng(current)
+
+/** Where an edited place is now, only when the edit moves it. */
+val ModerationRequest.previousLocation: LatLng?
+    get() = latLng(current).takeIf { action == "update" && it != null && location(current) != location(payload) }
 
 val ModerationRequest.reason: String? get() = (payload?.get("reason") as? String)?.takeIf { it.isNotBlank() }
 

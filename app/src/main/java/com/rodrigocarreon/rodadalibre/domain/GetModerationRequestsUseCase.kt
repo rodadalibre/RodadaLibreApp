@@ -9,9 +9,12 @@ class GetModerationRequestsUseCase @Inject constructor(
     private val repository: PlaceRepository,
     private val refreshTokenUseCase: RefreshTokenUseCase
 ) {
-    /** The requests waiting for review, oldest first. Null without connection or permission. */
-    suspend operator fun invoke(): List<ModerationRequest>? = try {
-        refreshTokenUseCase.withFreshToken { repository.getModerationRequests() }
+    /**
+     * The requests waiting for review, oldest first, or with [reviewed] the latest approved and rejected.
+     * Null without connection or permission.
+     */
+    suspend operator fun invoke(reviewed: Boolean = false): List<ModerationRequest>? = try {
+        refreshTokenUseCase.withFreshToken { repository.getModerationRequests(reviewed) }
             .takeIf { it.isSuccessful }?.body()?.data
     } catch (e: CancellationException) {
         throw e

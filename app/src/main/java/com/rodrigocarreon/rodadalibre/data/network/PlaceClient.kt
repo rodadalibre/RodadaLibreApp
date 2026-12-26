@@ -39,9 +39,9 @@ interface PlaceClient {
     @GET("v1/contributions")
     suspend fun getContributions(): Response<ContributionListResponse>
 
-    /** For admins and moderators: the requests waiting for review. */
+    /** For admins and moderators. [status]: null for the pending ones, "reviewed" for the latest approved and rejected. */
     @GET("v1/moderation/requests")
-    suspend fun getModerationRequests(): Response<ModerationRequestListResponse>
+    suspend fun getModerationRequests(@Query("status") status: String?): Response<ModerationRequestListResponse>
 
     /** 200 applied, 400 already reviewed. */
     @POST("v1/moderation/requests/{id}/approve")
