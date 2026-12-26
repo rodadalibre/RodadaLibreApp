@@ -2,6 +2,8 @@ package com.rodrigocarreon.rodadalibre.data.network
 
 import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.ModerationRequestListResponse
+import com.rodrigocarreon.rodadalibre.data.model.RejectRequestBody
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,12 @@ class PlaceService @Inject constructor(
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = api.createPlace(request)
 
     suspend fun getContributions(): Response<ContributionListResponse> = api.getContributions()
+
+    suspend fun getModerationRequests(): Response<ModerationRequestListResponse> = api.getModerationRequests()
+
+    suspend fun approveRequest(id: Int): Response<Unit> = api.approveRequest(id)
+
+    suspend fun rejectRequest(id: Int, comment: String?): Response<Unit> = api.rejectRequest(id, RejectRequestBody(comment))
 
     suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = api.updatePlace(id, request)
 
