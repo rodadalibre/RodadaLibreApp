@@ -20,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.rodrigocarreon.rodadalibre.domain.model.Place
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,10 +77,13 @@ fun AppNavigation(viewModel: PlacesViewModel){
     // Who is logged in: the edit button is for the place's creator, admins and moderators
     val session: ProfileViewModel = hiltViewModel()
     val authState by session.authState.collectAsState()
-    val hasSelectedPlace = selectedPlace.value != null
-    // Checked when a place opens, so a login or logout in the account tab is seen
-    LaunchedEffect(hasSelectedPlace) {
-        if (hasSelectedPlace) session.checkSession()
+    // Once per app start: the saved user may have changed (a new role) or the session may have expired
+    var isSessionChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!isSessionChecked) {
+            isSessionChecked = true
+            session.checkSession()
+        }
     }
     val showNavBar = (currentRoute == null || MainTabs.any { it.route == currentRoute }) && !(onMap && selectedPlace.value != null)
 

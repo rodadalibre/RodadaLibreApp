@@ -127,7 +127,6 @@ fun CreatePlaceScreen(
     var isChoosingLocation by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (authState is AuthState.Loading) sessionViewModel.checkSession()
         if (!isFormReady) viewModel.loadPlace(placeId!!)
     }
     LaunchedEffect(loadState) {
