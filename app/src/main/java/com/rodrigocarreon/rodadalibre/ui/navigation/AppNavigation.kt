@@ -35,6 +35,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.rodrigocarreon.rodadalibre.ui.screens.ChangePasswordScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.CreatePlaceScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MapScreen
+import com.rodrigocarreon.rodadalibre.ui.screens.ModerationScreen
 import com.rodrigocarreon.rodadalibre.ui.screens.MyContributionsScreen
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -71,7 +72,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
     // The map's place sheet covers the nav bar, so hide the bar while a place is open
     val selectedPlace = remember { mutableStateOf<Place?>(null) }
     val onMap = currentRoute == null || currentRoute == BottomNavItem.Map.route
-    // Who is logged in, to show the edit button only on their places
+    // Who is logged in: the edit button is for the place's creator, admins and moderators
     val session: ProfileViewModel = hiltViewModel()
     val authState by session.authState.collectAsState()
     val hasSelectedPlace = selectedPlace.value != null
@@ -102,7 +103,7 @@ fun AppNavigation(viewModel: PlacesViewModel){
                 },
                 canEdit = { place ->
                     val user = (authState as? AuthState.Authenticated)?.user
-                    user != null && (user.role == "admin" || place.userId == user.id)
+                    user != null && (user.role == "admin" || user.role == "moderator" || place.userId == user.id)
                 }
             )
 
@@ -141,6 +142,9 @@ fun AppNavigation(viewModel: PlacesViewModel){
                             },
                             onNavigateToContributions = {
                                 navController.navigate("my_contributions_screen")
+                            },
+                            onNavigateToModeration = {
+                                navController.navigate("moderation_screen")
                             }
                         )
                     }
@@ -216,6 +220,16 @@ fun AppNavigation(viewModel: PlacesViewModel){
                             onChangePasswordClick = {
                                 navController.navigate("change_password_screen")
                             }
+                        )
+                    }
+                }
+
+                composable("moderation_screen") {
+                    ScreenSurface(reserveNavBar = false) {
+                        ModerationScreen(
+                            viewModel = hiltViewModel(),
+                            onNavigateBack = { navController.popBackStack() },
+                            onApproved = { viewModel.loadPlaces() }
                         )
                     }
                 }

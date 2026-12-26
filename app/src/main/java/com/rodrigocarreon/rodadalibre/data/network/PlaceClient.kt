@@ -2,6 +2,8 @@ package com.rodrigocarreon.rodadalibre.data.network
 
 import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.ModerationRequestListResponse
+import com.rodrigocarreon.rodadalibre.data.model.RejectRequestBody
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceListResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceResponse
@@ -36,6 +38,17 @@ interface PlaceClient {
 
     @GET("v1/contributions")
     suspend fun getContributions(): Response<ContributionListResponse>
+
+    /** For admins and moderators. [status]: null for the pending ones, "reviewed" for the latest approved and rejected. */
+    @GET("v1/moderation/requests")
+    suspend fun getModerationRequests(@Query("status") status: String?): Response<ModerationRequestListResponse>
+
+    /** 200 applied, 400 already reviewed. */
+    @POST("v1/moderation/requests/{id}/approve")
+    suspend fun approveRequest(@Path("id") id: Int): Response<Unit>
+
+    @POST("v1/moderation/requests/{id}/reject")
+    suspend fun rejectRequest(@Path("id") id: Int, @Body body: RejectRequestBody): Response<Unit>
 
     @Multipart
     @POST("v1/photos/upload")

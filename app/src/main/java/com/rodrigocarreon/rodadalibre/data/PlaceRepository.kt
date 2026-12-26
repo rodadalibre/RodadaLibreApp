@@ -6,6 +6,8 @@ import com.rodrigocarreon.rodadalibre.data.database.dao.PlaceDao
 import com.rodrigocarreon.rodadalibre.data.database.entities.PlaceEntity
 import com.rodrigocarreon.rodadalibre.data.model.ContributionListResponse
 import com.rodrigocarreon.rodadalibre.data.model.CreatePlaceRequest
+import com.rodrigocarreon.rodadalibre.data.model.ModerationRequestListResponse
+import com.rodrigocarreon.rodadalibre.data.model.RejectRequestBody
 import com.rodrigocarreon.rodadalibre.data.model.PhotoUploadResponse
 import com.rodrigocarreon.rodadalibre.data.model.PlaceModel
 import com.rodrigocarreon.rodadalibre.data.network.PlaceService
@@ -27,6 +29,12 @@ class PlaceRepository @Inject constructor(
     suspend fun createPlace(request: CreatePlaceRequest): Response<Unit> = service.createPlace(request)
 
     suspend fun getContributions(): Response<ContributionListResponse> = service.getContributions()
+
+    suspend fun getModerationRequests(reviewed: Boolean): Response<ModerationRequestListResponse> = service.getModerationRequests(reviewed)
+
+    suspend fun approveRequest(id: Int): Response<Unit> = service.approveRequest(id)
+
+    suspend fun rejectRequest(id: Int, comment: String?): Response<Unit> = service.rejectRequest(id, comment)
 
     suspend fun updatePlace(id: Int, request: CreatePlaceRequest): Response<Unit> = service.updatePlace(id, request)
 
