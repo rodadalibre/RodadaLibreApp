@@ -3,6 +3,7 @@ package com.rodrigocarreon.rodadalibre.ui.components
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
@@ -29,12 +31,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -67,6 +65,10 @@ val icon_myLocation = R.drawable.ic_mylocation;
 
 // px/s: a flick this fast counts as a swipe even if it moved only a little
 private const val SWIPE_VELOCITY = 1000f
+
+private val PHOTO_HEIGHT = 200.dp
+// Width / height: photos narrower than this get cropped to it
+private const val MIN_PHOTO_RATIO = 0.9f
 
 /**
  * Sheet over the bottom of the map with the selected place's info, directions and photos.
@@ -260,15 +262,9 @@ fun PlaceCard(
     }
 }
 
-/** "Fotos del lugar": swipeable photos with the next one peeking in, and page dots. */
+/** "Fotos del lugar": a row of photos with the same height, each as wide as its own proportions. */
 @Composable
 private fun PlacePhotos(place: Place) {
-    val listState = rememberLazyListState()
-    // The last photo never becomes the first visible one, so take it once the row hits the end
-    val currentPhoto by remember {
-        derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else place.photos.lastIndex }
-    }
-
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "Fotos del lugar",
@@ -276,41 +272,15 @@ private fun PlacePhotos(place: Place) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp)
         )
-        // Lazy row instead of a pager so the last photo ends at the same margin as the first
         LazyRow(
-            state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState),
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(place.photos) { index, photo ->
                 PlacePhoto(
                     url = photo,
-                    contentDescription = "Foto ${index + 1} de ${place.name}",
-                    modifier = Modifier
-                        // With more than one photo, the next one peeks in
-                        .fillParentMaxWidth(if (place.photos.size > 1) 0.85f else 1f)
-                        .height(170.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                    contentDescription = "Foto ${index + 1} de ${place.name}"
                 )
-            }
-        }
-        if (place.photos.size > 1) {
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                repeat(place.photos.size) { index ->
-                    val isCurrent = index == currentPhoto
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(
-                                if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                CircleShape
-                            )
-                    )
-                }
             }
         }
     }
@@ -318,17 +288,27 @@ private fun PlacePhotos(place: Place) {
 
 /** Photo with a pulsing skeleton until it loads; if it fails, the skeleton stays still. */
 @Composable
-private fun PlacePhoto(url: String, contentDescription: String, modifier: Modifier = Modifier) {
+private fun PlacePhoto(url: String, contentDescription: String) {
     var isLoading by remember(url) { mutableStateOf(true) }
     var isLoaded by remember(url) { mutableStateOf(false) }
+    // Saveable so the row doesn't jump when a photo scrolls back in
+    var aspectRatio by rememberSaveable(url) { mutableFloatStateOf(MIN_PHOTO_RATIO) }
+    val width by animateDpAsState(PHOTO_HEIGHT * aspectRatio, label = "photoWidth")
 
-    Box(modifier) {
+    Box(
+        modifier = Modifier
+            .size(width = width, height = PHOTO_HEIGHT)
+            .clip(RoundedCornerShape(14.dp))
+    ) {
         if (!isLoaded) PhotoSkeleton(isPulsing = isLoading, modifier = Modifier.matchParentSize())
         AsyncImage(
             model = url,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
-            onSuccess = {
+            onSuccess = { state ->
+                val image = state.result.drawable
+                // Photos outside this range (tall ones, panoramas) get cropped
+                aspectRatio = (image.intrinsicWidth.toFloat() / image.intrinsicHeight).coerceIn(MIN_PHOTO_RATIO, 1.6f)
                 isLoading = false
                 isLoaded = true
             },
