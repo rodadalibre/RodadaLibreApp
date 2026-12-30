@@ -2,6 +2,9 @@ package com.rodrigocarreon.rodadalibre.ui.components
 
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
@@ -40,10 +44,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -278,10 +284,9 @@ private fun PlacePhotos(place: Place) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(place.photos) { index, photo ->
-                AsyncImage(
-                    model = photo,
+                PlacePhoto(
+                    url = photo,
                     contentDescription = "Foto ${index + 1} de ${place.name}",
-                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         // With more than one photo, the next one peeks in
                         .fillParentMaxWidth(if (place.photos.size > 1) 0.85f else 1f)
@@ -309,6 +314,45 @@ private fun PlacePhotos(place: Place) {
             }
         }
     }
+}
+
+/** Photo with a pulsing skeleton until it loads; if it fails, the skeleton stays still. */
+@Composable
+private fun PlacePhoto(url: String, contentDescription: String, modifier: Modifier = Modifier) {
+    var isLoading by remember(url) { mutableStateOf(true) }
+    var isLoaded by remember(url) { mutableStateOf(false) }
+
+    Box(modifier) {
+        if (!isLoaded) PhotoSkeleton(isPulsing = isLoading, modifier = Modifier.matchParentSize())
+        AsyncImage(
+            model = url,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            onSuccess = {
+                isLoading = false
+                isLoaded = true
+            },
+            onError = { isLoading = false },
+            modifier = Modifier.matchParentSize()
+        )
+    }
+}
+
+@Composable
+private fun PhotoSkeleton(isPulsing: Boolean, modifier: Modifier = Modifier) {
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(isPulsing) {
+        if (isPulsing) {
+            pulse.animateTo(0.4f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
+        } else {
+            pulse.snapTo(1f)
+        }
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = pulse.value }
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    )
 }
 
 /** Kind of place, for the tag next to the name. */
