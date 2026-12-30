@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +50,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -263,7 +266,8 @@ fun PlaceCard(
             }
 
             if (isOnline && place.photos.isNotEmpty()) {
-                PlacePhotos(place)
+                // Another place starts again at its first photo
+                key(place) { PlacePhotos(place) }
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -276,6 +280,14 @@ private fun PlacePhotos(place: Place) {
     // Index of the photo open in full screen
     var openPhoto by remember(place) { mutableStateOf<Int?>(null) }
     openPhoto?.let { PhotoViewer(place = place, initialPhoto = it, onDismiss = { openPhoto = null }) }
+    val listState = rememberLazyListState()
+    val currentPhoto by remember {
+        derivedStateOf {
+            // The last photo never becomes the first visible one, so take it once the row hits the end
+            val isAtEnd = listState.canScrollBackward && !listState.canScrollForward
+            if (isAtEnd) place.photos.lastIndex else listState.firstVisibleItemIndex
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -285,6 +297,7 @@ private fun PlacePhotos(place: Place) {
             modifier = Modifier.padding(horizontal = 20.dp)
         )
         LazyRow(
+            state = listState,
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -296,19 +309,39 @@ private fun PlacePhotos(place: Place) {
                 )
             }
         }
+        if (place.photos.size > 1) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(place.photos.size) { index ->
+                    val isCurrent = index == currentPhoto
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(
+                                if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                CircleShape
+                            )
+                    )
+                }
+            }
+        }
     }
 }
 
 /** Full screen photos, uncropped; swipe to see the others. */
 @Composable
 private fun PhotoViewer(place: Place, initialPhoto: Int, onDismiss: () -> Unit) {
+    val pagerState = rememberPagerState(initialPage = initialPhoto) { place.photos.size }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
-                state = rememberPagerState(initialPage = initialPhoto) { place.photos.size },
+                state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { index ->
                 AsyncImage(
@@ -316,6 +349,19 @@ private fun PhotoViewer(place: Place, initialPhoto: Int, onDismiss: () -> Unit) 
                     contentDescription = "Foto ${index + 1} de ${place.name}",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (place.photos.size > 1) {
+                Text(
+                    text = "${pagerState.currentPage + 1} / ${place.photos.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .safeDrawingPadding()
+                        .padding(top = 20.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
             IconButton(
