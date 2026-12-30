@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +49,7 @@ import com.rodrigocarreon.rodadalibre.data.model.PlaceType
 import com.rodrigocarreon.rodadalibre.data.model.actionLabel
 import com.rodrigocarreon.rodadalibre.data.model.formatContributionDate
 import com.rodrigocarreon.rodadalibre.data.model.statusLabel
+import com.rodrigocarreon.rodadalibre.ui.components.LoadError
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ContributionsState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.MyContributionsViewModel
 
@@ -101,13 +101,7 @@ fun MyContributionsScreen(
                 when (val current = state) {
                     is ContributionsState.Loading -> CircularProgressIndicator()
 
-                    is ContributionsState.Error -> Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(text = "No se pudieron cargar tus contribuciones. Revisa tu conexión.")
-                        Button(onClick = viewModel::load) { Text(text = "Reintentar") }
-                    }
+                    is ContributionsState.Error -> LoadError(message = "No pudimos cargar tus contribuciones.", onRetry = viewModel::load)
 
                     is ContributionsState.Loaded -> if (current.contributions.isEmpty()) {
                         Text(
@@ -147,13 +141,16 @@ fun MyContributionsScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = onAddPlace,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ) {
-            Icon(painter = painterResource(id = R.drawable.ic_add), contentDescription = "Agregar lugar")
+        // Only once loaded, so it does not blink when retrying without connection
+        if (state is ContributionsState.Loaded) {
+            FloatingActionButton(
+                onClick = onAddPlace,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(painter = painterResource(id = R.drawable.ic_add), contentDescription = "Agregar lugar")
+            }
         }
     }
 }
