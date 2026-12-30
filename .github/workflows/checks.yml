@@ -33,5 +33,9 @@ jobs:
           echo 'API_BASE_URL="https://example.com/"' >> local.properties
 
       # Through bash: gradlew is not committed as executable.
-      - name: Run tests and build debug APK
-        run: bash ./gradlew testDebugUnitTest assembleDebug
+      - name: Run tests
+        run: bash ./gradlew testDebugUnitTest
+
+      - name: Build debug APK
+        if: github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
+        run: bash ./gradlew assembleDebug
