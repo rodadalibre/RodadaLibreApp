@@ -141,13 +141,16 @@ fun MyContributionsScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = onAddPlace,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ) {
-            Icon(painter = painterResource(id = R.drawable.ic_add), contentDescription = "Agregar lugar")
+        // Without connection the place could not be sent
+        if (state !is ContributionsState.Error) {
+            FloatingActionButton(
+                onClick = onAddPlace,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(painter = painterResource(id = R.drawable.ic_add), contentDescription = "Agregar lugar")
+            }
         }
     }
 }
