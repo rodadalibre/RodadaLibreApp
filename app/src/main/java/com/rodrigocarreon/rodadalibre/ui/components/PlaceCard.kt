@@ -22,17 +22,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -54,6 +60,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.rodrigocarreon.rodadalibre.R
@@ -265,6 +273,10 @@ fun PlaceCard(
 /** "Fotos del lugar": a row of photos with the same height, each as wide as its own proportions. */
 @Composable
 private fun PlacePhotos(place: Place) {
+    // Index of the photo open in full screen
+    var openPhoto by remember(place) { mutableStateOf<Int?>(null) }
+    openPhoto?.let { PhotoViewer(place = place, initialPhoto = it, onDismiss = { openPhoto = null }) }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "Fotos del lugar",
@@ -279,7 +291,46 @@ private fun PlacePhotos(place: Place) {
             itemsIndexed(place.photos) { index, photo ->
                 PlacePhoto(
                     url = photo,
-                    contentDescription = "Foto ${index + 1} de ${place.name}"
+                    contentDescription = "Foto ${index + 1} de ${place.name}",
+                    onClick = { openPhoto = index }
+                )
+            }
+        }
+    }
+}
+
+/** Full screen photos, uncropped; swipe to see the others. */
+@Composable
+private fun PhotoViewer(place: Place, initialPhoto: Int, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            HorizontalPager(
+                state = rememberPagerState(initialPage = initialPhoto) { place.photos.size },
+                modifier = Modifier.fillMaxSize()
+            ) { index ->
+                AsyncImage(
+                    model = place.photos[index],
+                    contentDescription = "Foto ${index + 1} de ${place.name}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(12.dp)
+                    // Keeps the icon visible over light photos
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = "Cerrar",
+                    tint = Color.White
                 )
             }
         }
@@ -288,7 +339,7 @@ private fun PlacePhotos(place: Place) {
 
 /** Photo with a pulsing skeleton until it loads; if it fails, the skeleton stays still. */
 @Composable
-private fun PlacePhoto(url: String, contentDescription: String) {
+private fun PlacePhoto(url: String, contentDescription: String, onClick: () -> Unit) {
     var isLoading by remember(url) { mutableStateOf(true) }
     var isLoaded by remember(url) { mutableStateOf(false) }
     // Saveable so the row doesn't jump when a photo scrolls back in
@@ -299,6 +350,7 @@ private fun PlacePhoto(url: String, contentDescription: String) {
         modifier = Modifier
             .size(width = width, height = PHOTO_HEIGHT)
             .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = isLoaded, onClickLabel = "Ver foto completa", onClick = onClick)
     ) {
         if (!isLoaded) PhotoSkeleton(isPulsing = isLoading, modifier = Modifier.matchParentSize())
         AsyncImage(
