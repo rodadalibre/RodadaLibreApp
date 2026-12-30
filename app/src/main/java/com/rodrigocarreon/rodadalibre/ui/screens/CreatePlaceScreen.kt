@@ -73,6 +73,7 @@ import com.rodrigocarreon.rodadalibre.domain.model.hasCost
 import com.rodrigocarreon.rodadalibre.domain.model.hasSchedule
 import com.rodrigocarreon.rodadalibre.domain.model.to12Hour
 import com.rodrigocarreon.rodadalibre.ui.components.CategoryFilterMenu
+import com.rodrigocarreon.rodadalibre.ui.components.LoadError
 import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.AuthState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.CreatePlaceState
@@ -184,10 +185,7 @@ fun CreatePlaceScreen(
                     AuthScreen(onAuthenticated = { sessionViewModel.checkSession() })
 
                 !isFormReady -> if (loadState is LoadPlaceState.Error) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(text = "No se pudo cargar el lugar. Revisa tu conexión.")
-                        Button(onClick = { viewModel.loadPlace(placeId!!) }) { Text(text = "Reintentar") }
-                    }
+                    LoadError(message = "No pudimos cargar el lugar.", onRetry = { viewModel.loadPlace(placeId!!) })
                 } else {
                     CircularProgressIndicator()
                 }

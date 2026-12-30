@@ -85,6 +85,7 @@ import com.rodrigocarreon.rodadalibre.data.model.previousLocation
 import com.rodrigocarreon.rodadalibre.data.model.reason
 import com.rodrigocarreon.rodadalibre.data.model.requestChanges
 import com.rodrigocarreon.rodadalibre.data.model.shortName
+import com.rodrigocarreon.rodadalibre.ui.components.LoadError
 import com.rodrigocarreon.rodadalibre.ui.components.typeLabel
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationState
 import com.rodrigocarreon.rodadalibre.ui.viewmodel.ModerationViewModel
@@ -189,15 +190,10 @@ fun ModerationScreen(
             when (val current = if (showReviewed) reviewed else pending) {
                 is ModerationState.Loading -> CircularProgressIndicator()
 
-                is ModerationState.Error -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(text = "No se pudieron cargar las solicitudes. Revisa tu conexión.")
-                    Button(onClick = { if (showReviewed) viewModel.loadReviewed() else viewModel.loadPending() }) {
-                        Text(text = "Reintentar")
-                    }
-                }
+                is ModerationState.Error -> LoadError(
+                    message = "No pudimos cargar las solicitudes.",
+                    onRetry = { if (showReviewed) viewModel.loadReviewed() else viewModel.loadPending() }
+                )
 
                 is ModerationState.Loaded -> {
                     val shown = current.requests.filter { filter.action == null || it.action == filter.action }
