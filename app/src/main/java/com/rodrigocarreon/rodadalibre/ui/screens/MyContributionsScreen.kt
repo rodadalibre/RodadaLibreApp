@@ -141,8 +141,8 @@ fun MyContributionsScreen(
             }
         }
 
-        // Without connection the place could not be sent
-        if (state !is ContributionsState.Error) {
+        // Only once loaded, so it does not blink when retrying without connection
+        if (state is ContributionsState.Loaded) {
             FloatingActionButton(
                 onClick = onAddPlace,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
