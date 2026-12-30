@@ -2,6 +2,10 @@ package com.rodrigocarreon.rodadalibre.ui.components
 
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -13,23 +17,28 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -40,16 +49,22 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.rodrigocarreon.rodadalibre.R
@@ -61,6 +76,10 @@ val icon_myLocation = R.drawable.ic_mylocation;
 
 // px/s: a flick this fast counts as a swipe even if it moved only a little
 private const val SWIPE_VELOCITY = 1000f
+
+private val PHOTO_HEIGHT = 200.dp
+// Width / height: photos narrower than this get cropped to it
+private const val MIN_PHOTO_RATIO = 0.9f
 
 /**
  * Sheet over the bottom of the map with the selected place's info, directions and photos.
@@ -247,20 +266,27 @@ fun PlaceCard(
             }
 
             if (isOnline && place.photos.isNotEmpty()) {
-                PlacePhotos(place)
+                // Another place starts again at its first photo
+                key(place) { PlacePhotos(place) }
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 }
 
-/** "Fotos del lugar": swipeable photos with the next one peeking in, and page dots. */
+/** "Fotos del lugar": a row of photos with the same height, each as wide as its own proportions. */
 @Composable
 private fun PlacePhotos(place: Place) {
+    // Index of the photo open in full screen
+    var openPhoto by remember(place) { mutableStateOf<Int?>(null) }
+    openPhoto?.let { PhotoViewer(place = place, initialPhoto = it, onDismiss = { openPhoto = null }) }
     val listState = rememberLazyListState()
-    // The last photo never becomes the first visible one, so take it once the row hits the end
     val currentPhoto by remember {
-        derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else place.photos.lastIndex }
+        derivedStateOf {
+            // The last photo never becomes the first visible one, so take it once the row hits the end
+            val isAtEnd = listState.canScrollBackward && !listState.canScrollForward
+            if (isAtEnd) place.photos.lastIndex else listState.firstVisibleItemIndex
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -270,23 +296,16 @@ private fun PlacePhotos(place: Place) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp)
         )
-        // Lazy row instead of a pager so the last photo ends at the same margin as the first
         LazyRow(
             state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState),
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(place.photos) { index, photo ->
-                AsyncImage(
-                    model = photo,
+                PlacePhoto(
+                    url = photo,
                     contentDescription = "Foto ${index + 1} de ${place.name}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        // With more than one photo, the next one peeks in
-                        .fillParentMaxWidth(if (place.photos.size > 1) 0.85f else 1f)
-                        .height(170.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                    onClick = { openPhoto = index }
                 )
             }
         }
@@ -309,6 +328,109 @@ private fun PlacePhotos(place: Place) {
             }
         }
     }
+}
+
+/** Full screen photos, uncropped; swipe to see the others. */
+@Composable
+private fun PhotoViewer(place: Place, initialPhoto: Int, onDismiss: () -> Unit) {
+    val pagerState = rememberPagerState(initialPage = initialPhoto) { place.photos.size }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { index ->
+                AsyncImage(
+                    model = place.photos[index],
+                    contentDescription = "Foto ${index + 1} de ${place.name}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (place.photos.size > 1) {
+                Text(
+                    text = "${pagerState.currentPage + 1} / ${place.photos.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .safeDrawingPadding()
+                        .padding(top = 20.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(12.dp)
+                    // Keeps the icon visible over light photos
+                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = "Cerrar",
+                    tint = Color.White
+                )
+            }
+        }
+    }
+}
+
+/** Photo with a pulsing skeleton until it loads; if it fails, the skeleton stays still. */
+@Composable
+private fun PlacePhoto(url: String, contentDescription: String, onClick: () -> Unit) {
+    var isLoading by remember(url) { mutableStateOf(true) }
+    var isLoaded by remember(url) { mutableStateOf(false) }
+    // Saveable so the row doesn't jump when a photo scrolls back in
+    var aspectRatio by rememberSaveable(url) { mutableFloatStateOf(MIN_PHOTO_RATIO) }
+    val width by animateDpAsState(PHOTO_HEIGHT * aspectRatio, label = "photoWidth")
+
+    Box(
+        modifier = Modifier
+            .size(width = width, height = PHOTO_HEIGHT)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = isLoaded, onClickLabel = "Ver foto completa", onClick = onClick)
+    ) {
+        if (!isLoaded) PhotoSkeleton(isPulsing = isLoading, modifier = Modifier.matchParentSize())
+        AsyncImage(
+            model = url,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            onSuccess = { state ->
+                val image = state.result.drawable
+                // Photos outside this range (tall ones, panoramas) get cropped
+                aspectRatio = (image.intrinsicWidth.toFloat() / image.intrinsicHeight).coerceIn(MIN_PHOTO_RATIO, 1.6f)
+                isLoading = false
+                isLoaded = true
+            },
+            onError = { isLoading = false },
+            modifier = Modifier.matchParentSize()
+        )
+    }
+}
+
+@Composable
+private fun PhotoSkeleton(isPulsing: Boolean, modifier: Modifier = Modifier) {
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(isPulsing) {
+        if (isPulsing) {
+            pulse.animateTo(0.4f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
+        } else {
+            pulse.snapTo(1f)
+        }
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = pulse.value }
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    )
 }
 
 /** Kind of place, for the tag next to the name. */
